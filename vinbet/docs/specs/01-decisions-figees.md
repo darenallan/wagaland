@@ -20,7 +20,7 @@ Format : **décision**, puis *pourquoi*, puis ce que ça implique concrètement.
 
 **DF-06 — Une seule devise : XOF, en entiers.** *Pourquoi : les 7 pays sont en franc CFA BCEAO, sans décimales.* → Montants stockés et transportés en **entiers** (`bigint` en base, `number` entier en TS, borné). Conversion en chaîne `"5000.00"` **uniquement** dans l'adaptateur SasPay. Aucun flottant pour l'argent, nulle part.
 
-**DF-07 — Niger : inscription ouverte, caisse limitée à Airtel Money.** *Pourquoi : SasPay ne couvre qu'Airtel au Niger ; c'est l'option la plus simple et la plus honnête.* → Message explicite dans la caisse, aucun blocage par préfixe. *Décision par défaut, révisable par le porteur du projet.*
+**DF-07 — Niger : inscription ouverte, caisse limitée à Airtel Money.** *Pourquoi : SasPay ne couvre qu'Airtel au Niger ; c'est l'option la plus simple et la plus honnête.* → Message explicite dans la caisse, aucun blocage par préfixe. *Validée par le porteur du projet le 6/12/2026.*
 
 ## Architecture et stack
 
@@ -63,6 +63,8 @@ Format : **décision**, puis *pourquoi*, puis ce que ça implique concrètement.
 **DF-32 — Aucune donnée personnelle ni financière en cache côté client.** *Pourquoi : un solde périmé crée litiges et fraude.* → `/api/*` est en `NetworkOnly` dans le Service Worker et `Cache-Control: no-store` côté serveur, sauf le catalogue public `GET /api/games`.
 
 **DF-33 — Identifiants UUID, dates en UTC.** → `uuid` générés par PostgreSQL (`gen_random_uuid()`), `timestamptz`, ISO 8601 dans l'API, affichage dans le fuseau de l'appareil.
+
+**DF-35 — Workflows CI/CD à la racine : `.github/workflows/vinbet-*.yml`.** *Pourquoi : GitHub ne lit les workflows qu'à cet emplacement ; c'est la seule exception à la règle « tout dans `vinbet/` », inscrite dans le `CLAUDE.md` racine.* → Filtre `paths: ["vinbet/**"]`, `working-directory: vinbet`, préfixe `vinbet-` dans le nom des fichiers.
 
 **DF-34 — Thèmes encre et indigo, A/B 50/50 attribué côté serveur** (cookie `vb_theme`) ; surface claire pour la caisse et le légal. *Pourquoi : choix de branding déjà faits (`docs/brand/07`, `09`).* → Tokens `themes/*.css` réutilisés tels quels.
 

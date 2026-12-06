@@ -34,7 +34,7 @@ Périmètre :
 - `apps/web` : SvelteKit SPA, thèmes encre/indigo (cookie `vb_theme` attribué par le Worker), page d'accueil vide aux couleurs de la marque, `lib/api/client.ts`, `lib/i18n/fr.ts`.
 - `packages/shared` : `countries.ts` (existant) + tests du doc 03 qui ne dépendent pas de `phone.ts`, `errors.ts`, `money.ts`.
 - `apps/payout-relay` : module Go minimal (`/healthz`, lecture de configuration avec échec si une variable manque, tests).
-- CI (après accord sur `.github/workflows/` à la racine) et déploiement staging.
+- CI dans `.github/workflows/vinbet-ci.yml` (exception validée, DF-35). Déploiement staging **dès que les informations du doc 14 § 10 sont fournies** ; d'ici là, L0 se termine en local + CI.
 
 Critères de sortie : ceux du doc 14 § 9 + tests de cohérence de `countries.ts`.
 

@@ -1,7 +1,7 @@
 # 14 — Environnements, configuration et déploiement
 
-> **Statut :** validé (des points restent « à vérifier » et sont signalés) · **Lots :** L0 pour la base, enrichi à chaque lot.
-> **Rappel :** tout le code vit dans `vinbet/`. Exception à valider en L0 : les workflows GitHub Actions doivent être à la racine du dépôt (`.github/workflows/`), seul emplacement que GitHub lit (cf. § 6).
+> **Statut :** validé · les informations d'infrastructure pas encore créées sont listées au **§ 10** · **Lots :** L0 pour la base, enrichi à chaque lot.
+> **Rappel :** tout le code vit dans `vinbet/`. Seule exception (validée, DF-35) : les workflows `.github/workflows/vinbet-*.yml` à la racine, seul emplacement que GitHub lit (cf. § 6).
 
 ## 1. Les trois environnements
 
@@ -19,8 +19,8 @@
 Règles :
 - **Jamais de données réelles hors production.** Pas de copie de la base prod vers staging ou local.
 - Les routes `apps/api/src/dev/*` (ex. `GET /api/_dev/last-otp`) sont montées **seulement si `APP_ENV === "local"`**. Un test vérifie qu'elles répondent 404 avec `APP_ENV=staging` et `production`.
-- Version PostgreSQL locale = **même version majeure** que les projets Supabase (vérifier à la création ; 17 par défaut).
-- Staging peut tourner sur un projet Supabase gratuit **si** une mise en pause occasionnelle est acceptable. Sinon, plan payant. *Décision au porteur du projet ; aucune incidence sur le code.*
+- Version PostgreSQL locale = **même version majeure** que les projets Supabase (17 par défaut ; à aligner quand les projets seront créés, § 10).
+- Staging peut tourner sur un projet Supabase gratuit **si** une mise en pause occasionnelle est acceptable. Sinon, plan payant. *Décision au porteur du projet (§ 10) ; aucune incidence sur le code.*
 
 ## 2. Installation locale (objectif : opérationnel en moins de 10 minutes)
 
@@ -151,7 +151,7 @@ Règles : un secret différent **par environnement** ; rotation documentée (OTP
    ```bash
    npx wrangler hyperdrive create vinbet-db-staging --connection-string="postgres://vinbet_app:***@<hôte>:5432/postgres"
    ```
-   *À vérifier en L0 staging :* quelle chaîne Supabase utiliser avec Hyperdrive (connexion directe ou *session pooler* en IPv4). **Pas** le *transaction pooler* (port 6543) : Hyperdrive fait déjà le pooling.
+   *À compléter (§ 10) :* quelle chaîne Supabase utiliser avec Hyperdrive (connexion directe ou *session pooler* en IPv4). **Pas** le *transaction pooler* (port 6543) : Hyperdrive fait déjà le pooling.
 5. Sauvegardes : sauvegardes quotidiennes Supabase (plan payant) + `pg_dump` chiffré hebdomadaire vers un stockage séparé (R2). **Test de restauration mensuel** sur une base jetable.
 6. **Pas de programme de « réveil »** : le plan payant ne se met pas en pause. La surveillance est assurée par le § 7.
 
@@ -159,7 +159,7 @@ Migrations en staging et prod : exécutées par le CI **avant** le déploiement 
 
 ## 6. CI/CD (GitHub Actions)
 
-> ⚠️ Les workflows doivent être placés à la **racine** (`.github/workflows/`), seul endroit lu par GitHub. C'est une exception à la règle « tout dans `vinbet/` » du `CLAUDE.md` racine : **demander l'accord** avant de créer ces fichiers en L0. Chaque workflow filtre sur `paths: ["vinbet/**"]` et travaille avec `working-directory: vinbet`.
+> Les workflows sont placés à la **racine** (`.github/workflows/vinbet-*.yml`), seul endroit lu par GitHub. C'est l'exception **validée** à la règle « tout dans `vinbet/` » (DF-35, inscrite dans le `CLAUDE.md` racine). Chaque workflow filtre sur `paths: ["vinbet/**"]` et travaille avec `working-directory: vinbet`. Tant que les comptes Cloudflare et Supabase n'existent pas (§ 10), seul `vinbet-ci.yml` est actif ; les workflows de déploiement sont créés désactivés.
 
 | Workflow | Déclencheur | Étapes |
 |---|---|---|
@@ -246,5 +246,27 @@ Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Acce
 - Un clone propre suivi du § 2 donne une page d'accueil sur `localhost:5173` et `GET /api/health` → `200 {"status":"ok","db":"ok"}`.
 - Base arrêtée (`docker compose stop db`) → `/api/health` répond `503` sans fuite d'information, et un log `error` est émis.
 - Le CI est vert sur une PR triviale ; il échoue sur une erreur de lint, de type, de test ou de migration.
-- `wrangler deploy --env staging` publie l'application sur `staging.<domaine>` et le test de fumée passe.
+- *Dès que les informations du § 10 sont fournies :* `wrangler deploy --env staging` publie l'application sur `staging.<domaine>` et le test de fumée passe. Sans ces informations, L0 est considéré comme terminé **en local + CI**.
 - Aucune route `/_dev/` n'est accessible hors `APP_ENV=local` (test automatisé).
+
+## 10. Informations à compléter
+
+> Rien de tout cela n'est encore créé (point au 6/12/2026). **Le développement local n'en dépend pas** : L0 à L3 peuvent avancer entièrement en local + CI.
+> Règle pour Claude Code : **ne jamais inventer ces valeurs**. Utiliser un placeholder `<a-completer>`, le signaler dans le récapitulatif de fin de lot, et remplir ce tableau quand le porteur du projet fournit l'information.
+
+| # | Information | Où elle sert | Nécessaire pour | Statut |
+|---|---|---|---|---|
+| I-01 | Nom de domaine (prod et `staging.`) | `APP_ORIGIN`, CSP, cookies, Turnstile, tunnel du relais | Déploiement staging (fin L0) | à compléter |
+| I-02 | Compte Cloudflare : Account ID + jeton d'API pour le CI (droits limités) | `wrangler deploy`, secrets GitHub | Déploiement staging (fin L0) | à compléter |
+| I-03 | Projets Supabase staging et prod : région, version majeure PostgreSQL, plan du staging (gratuit ou payant) | Base, Docker local aligné | Déploiement staging (fin L0) | à compléter |
+| I-04 | Chaîne de connexion Supabase pour Hyperdrive (connexion directe ou *session pooler* IPv4, **pas** le port 6543) + identifiants des configurations Hyperdrive | `wrangler.jsonc` (`hyperdrive[].id`) | Déploiement staging (fin L0) | à compléter |
+| I-05 | Confirmation sur la page tarifaire Supabase : pas de mise en pause en plan payant | DF-14 (aucun programme de réveil) | À la souscription | à vérifier |
+| I-06 | URL de connexion du rôle `vinbet_migrator` (staging, prod) | Secrets GitHub `DATABASE_URL_MIGRATOR_*` | Déploiement staging (fin L0) | à compléter |
+| I-07 | Service de surveillance d'uptime + canal d'alerte (email, SMS, messagerie) | § 7 | Fin L0 (staging), indispensable en L9 | à compléter |
+| I-08 | Fournisseur SMS + clé d'API + numéros de test autorisés | `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY` | L1 en staging | à compléter |
+| I-09 | Clés Turnstile staging et prod | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | L1 en staging | à compléter |
+| I-10 | Compte SasPay **sandbox** : clé `sk_test_` scope PAYIN, webhook créé dans le dashboard, secret de signature | `SASPAY_PAYIN_KEY`, `SASPAY_WEBHOOK_SECRET` | L4 en staging | à compléter |
+| I-11 | Clé SasPay sandbox scope PAYOUT + VPS (fournisseur, IP fixe) + IP déclarée dans la whitelist SasPay | Relais de payout | L5 en staging | à compléter |
+| I-12 | Compte SasPay **Live** : clés PAYIN et PAYOUT, webhook prod, IP du VPS prod whitelistée | Production | Avant la mise en production | à compléter |
+| I-13 | Stockage des sauvegardes `pg_dump` (bucket R2) | § 5 | L9 | à compléter |
+

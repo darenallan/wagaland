@@ -2,7 +2,7 @@
 
 Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiements mobile money via SasPay. Démarrage léger (~5 000 utilisateurs), mais **argent réel** : la justesse prime sur la vitesse.
 
-> Tout le travail se fait dans `vinbet/` (cf. `CLAUDE.md` racine). Seule exception prévue, **à faire valider** : `.github/workflows/` à la racine (doc 14 § 6).
+> Tout le travail se fait dans `vinbet/` (cf. `CLAUDE.md` racine). Seule exception (validée) : les workflows `.github/workflows/vinbet-*.yml` à la racine (doc 14 § 6).
 
 ## État du projet
 
@@ -16,6 +16,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 | Toujours, avant de coder | [`docs/specs/01-decisions-figees.md`](docs/specs/01-decisions-figees.md), [`docs/specs/02-structure-et-conventions.md`](docs/specs/02-structure-et-conventions.md), [`docs/specs/17-plan-de-livraison.md`](docs/specs/17-plan-de-livraison.md) |
 | Pays, numéros, opérateurs | [`docs/specs/03-referentiel-pays-reseaux.md`](docs/specs/03-referentiel-pays-reseaux.md) |
 | Environnements, config, secrets, déploiement, relais | [`docs/specs/14-environnements-et-deploiement.md`](docs/specs/14-environnements-et-deploiement.md) |
+| Infos d'infrastructure pas encore fournies (domaine, Supabase, SasPay, SMS…) | doc 14 § 10 — **ne jamais inventer de valeur** : utiliser un placeholder `<a-completer>` et le signaler |
 | Contexte et justifications | [`docs/architecture/01-architecture-systeme.md`](docs/architecture/01-architecture-systeme.md) |
 | Liste complète des docs de cadrage | [`docs/architecture/02-documents-de-cadrage-claude-code.md`](docs/architecture/02-documents-de-cadrage-claude-code.md) |
 | Interface, couleurs, ton | `docs/brand/` (surtout 02, 07, 09) |

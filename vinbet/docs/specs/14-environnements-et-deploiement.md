@@ -24,7 +24,7 @@ Règles :
 
 ## 2. Installation locale (objectif : opérationnel en moins de 10 minutes)
 
-Prérequis : Node 24 LTS (`.nvmrc`), Docker, Go (dernière stable, ≥ 1.24) pour le relais, `dbmate` (installé via npm en dépendance de dev).
+Prérequis : Node 24 LTS (`.nvmrc`, **npm 11 requis** : npm 10 plante sur l'arbre de Vitest 4), Docker, Go (dernière stable, ≥ 1.24) pour le relais, `dbmate` (installé via npm en dépendance de dev). Sans daemon Docker (sessions cloud) : `tools/scripts/pg-local.sh start`.
 
 ```bash
 cd vinbet
@@ -63,12 +63,15 @@ Ce fichier s'enrichit **lot par lot** : chaque binding n'apparaît qu'avec le lo
   "observability": { "enabled": true },
   "placement": { "mode": "smart" },                       // rapproche le Worker de la base
 
-  // PWA servie par le même Worker ; l'API passe en premier sur /api/*
+  // PWA servie par le même Worker ; le Worker passe en premier sur /api/* ET sur les pages HTML
+  // (attribution du thème A/B côté serveur, DF-34). Les fichiers fingerprintés (/_app/*), icônes,
+  // thèmes et manifeste sont servis directement, sans invoquer le Worker.
+  // Écart L0 par rapport à la cible initiale ["/api/*"] : sans cela le Worker ne verrait jamais le HTML.
   "assets": {
     "directory": "../web/build",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/*", "!/_app/*", "!/icons/*", "!/themes/*", "!/manifest.webmanifest", "!/favicon.ico", "!/robots.txt"]
   },
 
   // L0
@@ -88,6 +91,9 @@ Ce fichier s'enrichit **lot par lot** : chaque binding n'apparaît qu'avec le lo
       { "queue": "vinbet-payout-orders",   "max_batch_size": 1,  "max_retries": 5,  "dead_letter_queue": "vinbet-dlq" }
     ]
   },
+
+  // L0 : limitation de débit de /api/health (30 requêtes / 60 s par IP)
+  "ratelimits": [{ "name": "HEALTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
 
   // L0 (santé), L4 (réconciliation)
   "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"] },
@@ -122,7 +128,7 @@ Tâches planifiées :
 
 ## 4. Variables et secrets
 
-**Variables** (non secrètes, dans `wrangler.jsonc`) : `APP_ENV`, `APP_ORIGIN`, `LOG_LEVEL`, `SMS_PROVIDER`, `SASPAY_BASE_URL`, `PAYOUT_RELAY_URL`, `TURNSTILE_SITE_KEY` (aussi injectée au build du web en `PUBLIC_TURNSTILE_SITE_KEY`).
+**Variables** (non secrètes, dans `wrangler.jsonc`) : `APP_ENV`, `APP_ORIGIN`, `LOG_LEVEL`, `APP_VERSION` (SHA du commit, injecté au déploiement), `THEME_AB` (`on`/`off` : interrupteur d'arrêt de l'A/B des thèmes), `SMS_PROVIDER`, `SASPAY_BASE_URL`, `PAYOUT_RELAY_URL`, `TURNSTILE_SITE_KEY` (aussi injectée au build du web en `PUBLIC_TURNSTILE_SITE_KEY`).
 
 **Secrets du Worker** (`wrangler secret put <NOM> --env <env>` ; en local dans `apps/api/.dev.vars`, ignoré par Git) :
 

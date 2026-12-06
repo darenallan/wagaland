@@ -9,7 +9,7 @@ vinbet/
 ├── CLAUDE.md                      # mémoire projet (lue à chaque session)
 ├── package.json                   # npm workspaces : apps/*, packages/*, tools/*
 ├── tsconfig.base.json             # strict, ESM, cible ES2022
-├── eslint.config.js · .prettierrc
+├── eslint.config.js · .prettierrc · .prettierignore
 ├── docker-compose.yml             # Postgres local (+ outils de dev)
 ├── .env.example                   # variables locales, SANS secret réel
 │
@@ -35,6 +35,7 @@ vinbet/
 │   │   └── test/                  # helpers, fixtures, setup de base de test
 │   │
 │   ├── web/                       # PWA SvelteKit (SPA, adapter-static)
+│   │   ├── vite.config.ts         # config SvelteKit 3 (adapter, CSP) : plus de svelte.config.js
 │   │   ├── src/
 │   │   │   ├── routes/            # pages (/, /connexion, /jeux/[slug], /caisse/..., /admin/...)
 │   │   │   ├── lib/
@@ -95,7 +96,7 @@ Règles :
 ## 3. TypeScript
 
 - `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`. Pas de `any` (`unknown` + validation). Pas de `@ts-ignore` sans commentaire justificatif.
-- ESM uniquement. Imports relatifs dans un module ; `@vinbet/shared` pour le partagé.
+- ESM uniquement. Imports relatifs **avec l'extension** (`./money.ts`, option `allowImportingTsExtensions`) dans un module ; `@vinbet/shared` pour le partagé ; dans `apps/web`, `#lib/…` (SvelteKit 3 a supprimé `$lib`).
 - Nommage : `camelCase` (variables, fonctions), `PascalCase` (types, classes, composants Svelte), `SCREAMING_SNAKE_CASE` (constantes globales), fichiers en `kebab-case.ts`.
 - Pas d'exceptions pour le flux métier attendu : les services renvoient un résultat typé ou lèvent une `AppError` (cf. § 5). Les erreurs inattendues remontent au gestionnaire global.
 - Formatage Prettier, lint ESLint (flat config, plugins `typescript-eslint` et `svelte`). Le CI échoue sur tout avertissement.
@@ -146,7 +147,7 @@ Règles :
 
 ## 9. Tests (rappel, détaillé dans le doc 16)
 
-- Tests à côté du code (`*.test.ts`). Vitest avec `@cloudflare/vitest-pool-workers` pour l'API, Vitest pour `shared` et `web`, Playwright pour l'E2E.
+- Tests à côté du code (`*.test.ts`). Vitest avec `@cloudflare/vitest-plugin` (successeur de `vitest-pool-workers`, déprécié) pour l'API, Vitest pour `shared` et `web`, Playwright pour l'E2E.
 - Tests d'API sur une **vraie base PostgreSQL** (Docker), jamais sur des mocks de SQL.
 - Fournisseurs externes : implémentations factices (`providers/*/fake.ts`) et `tools/fake-saspay`.
 

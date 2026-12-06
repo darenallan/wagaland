@@ -6,8 +6,8 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lot en cours : L0** (squelette). Mettre à jour cette ligne à chaque fin de lot.
-- Pas encore de code applicatif. Existant : `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo), `packages/shared/src/countries.ts`.
+- **Lot terminé : L0** (squelette, outillage, santé) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10. **Prochain lot : L1** (inscription OTP) : rédiger d'abord les docs 04, 05, 06 et 13, les soumettre au porteur du projet, puis coder. Mettre à jour cette ligne à chaque fin de lot.
+- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Pas encore de table métier : la seule migration est technique (`pgcrypto`).
 
 ## Documents à lire
 
@@ -44,16 +44,27 @@ Procédure au début de chaque lot :
 
 ## Commandes
 
-À créer en L0 (doc 14 § 2), puis **remplacer ce bloc par les commandes réelles** :
+Prérequis : **Node 24 / npm 11** (`.nvmrc`), Docker, Go ≥ 1.24. ⚠️ npm 10 (livré avec Node 22) plante sur l'arbre de dépendances de Vitest 4 (`Cannot read properties of null (reading 'edgesOut')`) : utiliser Node 24, ou `npx npm@11 …`.
 
 ```bash
-npm run dev          # web (5173) + api (8787) [+ fake-saspay (8788) dès L4]
-npm run test         # unitaires + intégration (PostgreSQL Docker)
-npm run test:e2e     # Playwright
-npm run lint && npm run typecheck
-npm run db:migrate   # dbmate up      | db:new <nom> | db:rollback | db:seed | db:reset
-cd apps/payout-relay && go test -race ./...
+cd vinbet && cp .env.example .env
+docker compose up -d db          # PostgreSQL 17 (bases vinbet + vinbet_test). Sans Docker : tools/scripts/pg-local.sh start
+npm ci && npm run db:migrate
+npm run dev                      # web (5173) + api (8787) [+ fake-saspay (8788) dès L4]
+npm test                         # migre vinbet_test puis lance les tests de chaque workspace (vraie base)
+npm run test:e2e                 # build du web + Playwright contre `wrangler dev` (PW_CHROMIUM_PATH = Chromium préinstallé)
+npm run lint && npm run typecheck && npm run build
+npm run db:migrate | db:rollback | db:new <nom> | db:seed | db:reset   # dbmate ; reset/seed refusés hors base locale
+cd apps/payout-relay && go vet ./... && go test -race ./...             # + staticcheck (voir CI)
 ```
+
+### Particularités de l'outillage (constatées en L0)
+
+- **SvelteKit 3** : plus de `svelte.config.js`, la config (adapter, CSP) est dans `apps/web/vite.config.ts` ; `$lib` est remplacé par `#lib/…` (imports avec extension `.ts`) ; `tsconfig` étend `$app/tsconfig`.
+- **Tests d'API** : `@cloudflare/vitest-plugin` (l'ancien `vitest-pool-workers` est déprécié), dans workerd, sur PostgreSQL réel (`TEST_DATABASE_URL`). Faux `ASSETS` : le build du web n'est pas requis.
+- `apps/web/static/{themes,icons,favicon.ico}` et `src/lib/assets/` sont **générés** depuis `themes/` et `brand/logo/dist/` (`npm run sync:brand -w @vinbet/web`) et ignorés par Git : ne jamais les éditer.
+- Le Worker passe en premier sur toutes les pages HTML (attribution du thème A/B, DF-34) : voir `run_worker_first` dans `wrangler.jsonc`.
+- `tools/scripts/pg-local.sh` : PostgreSQL local sans Docker (sessions cloud), écoute `127.0.0.1` seulement.
 
 ## Règles non négociables
 

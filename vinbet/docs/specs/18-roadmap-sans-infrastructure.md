@@ -60,7 +60,7 @@ Légende : ✅ entièrement faisable · 🟡 faisable en local, validation réel
 
 ## 5. Prochaine étape
 
-**L0** : aucun nouveau doc requis (01, 02, 03 et 14 déjà validés). Il peut démarrer dès la prochaine session.
+**L1** — inscription et connexion par OTP. Docs à rédiger **et faire valider avant de coder** : 04 (tables auth), 05 (routes auth), 06 (auth, OTP, sessions), 13 (sécurité). Décisions attendues du porteur du projet : durée de validité et nombre d'essais OTP, quotas d'envoi par numéro et par IP, durée de session.
 
 ## 6. Suivi
 
@@ -68,7 +68,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 
 | Lot | État |
 |---|---|
-| L0 | à faire |
+| L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
 | L1 | à faire |
 | L2 | à faire |
 | L3 | à faire |

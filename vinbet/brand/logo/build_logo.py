@@ -141,7 +141,7 @@ def main():
         files[f"vinbet-wordmark-{name}.svg"] = svg(letters, dot, bbox, upem, t["text"], t["accent"])
     # Version thémable : s'adapte aux variables CSS du thème quand le SVG est en ligne dans la page.
     files["vinbet-wordmark-themable.svg"] = svg(
-        letters, dot, bbox, upem, "var(--vb-text, #F4EFE6)", "var(--vb-accent, #C8F53C)")
+        letters, dot, bbox, upem, "var(--vb-text, #F4EFE6)", "var(--vb-logo-dot, var(--vb-accent, #C8F53C))")
     files["vinbet-wordmark-mono-ink.svg"] = svg(letters, dot, bbox, upem, INK, INK)
     files["vinbet-wordmark-mono-white.svg"] = svg(letters, dot, bbox, upem, WHITE, WHITE)
     for name in THEMES:

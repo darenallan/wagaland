@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VinBet : caisse (surface claire)</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="surface-light.css">
+<script src="ab-theme.js"></script>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 24px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--vb-border)}
+h1{font-size:36px;line-height:1.15;margin:32px 0 8px}
+.cols{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start} .main{flex:2 1 460px;min-width:0} .side{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.card{border-radius:14px;padding:20px} .stack>*+*{margin-top:20px} .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;font:inherit;font-weight:600;background:transparent;color:var(--vb-text);border:1.5px solid var(--vb-field);cursor:pointer}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 16px} dd{margin:0;font-weight:600;text-align:right} dt{color:var(--vb-muted)}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--vb-border);font-size:14px;color:var(--vb-muted)}
+.skip{position:absolute;left:-999px} .skip:focus{left:8px;top:8px;background:var(--vb-surface);padding:8px 12px}
+</style>
+</head>
+<body data-surface="light">
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="wrap">
+<header><svg xmlns="http://www.w3.org/2000/svg" height="28" style="display:block" viewBox="-52 -770 3699 840" role="img" aria-label="VinBet">
+<title>VinBet</title>
+<path fill="var(--vb-text, #F4EFE6)" d="M196 0 18 -700H154L302 -85H316L464 -700H600L422 0ZM684 0V-700H816V0ZM948 0V-700H1199L1338 -90H1356V-700H1486V0H1235L1096 -610H1078V0ZM1648 0V-116H1740V-584H1648V-700H2008Q2072 -700 2119.5 -678.5Q2167 -657 2193.5 -617.5Q2220 -578 2220 -523V-513Q2220 -465 2202 -434.5Q2184 -404 2159.5 -387.5Q2135 -371 2113 -364V-346Q2135 -340 2161 -323.5Q2187 -307 2205.5 -276Q2224 -245 2224 -195V-185Q2224 -127 2197 -85.5Q2170 -44 2122.5 -22Q2075 0 2012 0ZM1872 -120H1996Q2039 -120 2065.5 -141Q2092 -162 2092 -201V-211Q2092 -250 2066 -271Q2040 -292 1996 -292H1872ZM1872 -412H1994Q2035 -412 2061.5 -433Q2088 -454 2088 -491V-501Q2088 -539 2062 -559.5Q2036 -580 1994 -580H1872ZM2342 0V-700H2792V-580H2474V-413H2764V-293H2474V-120H2798V0ZM3058 0V-580H2854V-700H3394V-580H3190V0Z"/>
+<circle fill="var(--vb-logo-dot, var(--vb-accent, #C8F53C))" cx="3471.0" cy="-106.4" r="106.4"/>
+</svg><nav aria-label="Compte" style="display:flex;gap:20px"><a class="vb-link" href="#">Mon compte</a><a class="vb-link" href="#">Mes limites</a></nav></header>
+<main id="main">
+<h1>Déposer de l'argent</h1>
+<p class="vb-help" style="font-size:16px">Aucun dépôt n'est effectué sur cette page de démonstration.</p>
+<div class="cols">
+<form class="main stack" id="f" novalidate>
+<div>
+<label class="vb-label" for="amount">Montant du dépôt (€)</label>
+<input class="vb-input" id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" aria-describedby="amount-help amount-err" value="50">
+<p class="vb-help" id="amount-help">Minimum [min] €, maximum [max] €. Montants d'exemple, sans valeur recommandée.</p>
+<p class="vb-error" id="amount-err" role="alert" hidden><span aria-hidden="true">⚠</span> <span id="amount-err-text"></span></p>
+<div class="chips" role="group" aria-label="Montants rapides"><button type="button" class="chip" data-v="10">10 €</button><button type="button" class="chip" data-v="20">20 €</button><button type="button" class="chip" data-v="50">50 €</button></div>
+</div>
+<fieldset style="border:0;padding:0;margin:0;margin-top:28px"><legend class="vb-label" style="padding:0">Moyen de paiement</legend>
+<div class="stack" style="margin-top:8px">
+<label class="vb-choice"><input type="radio" name="m" value="cb"> Carte bancaire</label>
+<label class="vb-choice"><input type="radio" name="m" value="vir"> Virement</label>
+<label class="vb-choice"><input type="radio" name="m" value="x"> [Autre moyen]</label>
+</div>
+<p class="vb-help">Aucun moyen n'est présélectionné. Les données de carte sont saisies dans des champs sécurisés fournis par le prestataire de paiement : elles ne passent jamais par nos serveurs.</p>
+</fieldset>
+<div class="vb-notice"><dl><dt>Montant</dt><dd id="s-amount">50,00 €</dd><dt>Frais</dt><dd>[frais]</dd><dt>Nouveau solde</dt><dd>[solde + montant]</dd></dl></div>
+<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><button class="vb-btn vb-btn--primary" id="cta" type="submit">Déposer 50,00 €</button><a class="vb-link" href="#">Annuler</a></div>
+</form>
+<aside class="side" aria-label="Vos limites">
+<div class="card vb-surface"><h2 style="font-size:20px;margin:0 0 12px">Votre situation</h2>
+<dl><dt>Solde</dt><dd>[00,00 €]</dd><dt>Limite de dépôt restante</dt><dd>[00,00 €]</dd><dt>Durée de session</dt><dd>[00:00]</dd></dl></div>
+<div class="card vb-notice"><h2 style="font-size:20px;margin:0 0 8px">Jouer en gardant la maîtrise</h2>
+<p style="margin:0 0 10px">Fixez vos limites avant de déposer.</p>
+<p style="margin:0"><a class="vb-link" href="#">Modifier mes limites</a> · <a class="vb-link" href="#">Faire une pause</a> · <a class="vb-link" href="#">Auto-exclusion</a></p>
+<p class="vb-help" style="margin-top:12px">Besoin d'aide : [numéro d'aide local]</p></div>
+</aside>
+</div>
+</main>
+<footer><b>18+</b> · Jouer comporte des risques. [Mentions légales et licence] · Thème : <span id="t"></span></footer>
+</div>
+<script>
+document.getElementById('t').textContent=document.documentElement.dataset.theme+' clair';
+var LIMIT=100; /* démo : limite fictive pour montrer l'état d'erreur */
+var a=document.getElementById('amount'),err=document.getElementById('amount-err'),cta=document.getElementById('cta');
+function fmt(n){return n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'}
+function upd(){var n=parseFloat(a.value.replace(',','.')),bad=isNaN(n)||n<=0,over=n>LIMIT;
+ document.getElementById('s-amount').textContent=bad?'—':fmt(n);cta.textContent=bad?'Déposer':'Déposer '+fmt(n);
+ var msg=bad?'Saisissez un montant valide.':over?'Le montant dépasse votre limite de dépôt restante ([limite d\'exemple : '+LIMIT+' €]).':'';
+ err.hidden=!msg;document.getElementById('amount-err-text').textContent=msg;a.setAttribute('aria-invalid',msg?'true':'false');cta.disabled=!!msg;}
+a.addEventListener('input',upd);
+document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){a.value=c.dataset.v;upd();})});
+document.getElementById('f').addEventListener('submit',function(e){e.preventDefault()});upd();
+</script>
+</body>
+</html>

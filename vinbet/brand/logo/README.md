@@ -15,7 +15,7 @@ Famille de logos **vectorielle et reproductible**. Les lettres sont des contours
 ## Règles d'usage
 - Zone de protection : au moins la hauteur du point (≈ 30 % de la hauteur des capitales) de chaque côté.
 - Taille minimale : 80 px de large pour le wordmark ; en dessous, utiliser la pastille « V. ». À 16 px (favicon) le point devient très petit : tester sur l'écran réel.
-- Jamais d'ombre, dégradé ni contour. Pas de point Citron/Corail sur fond clair (contraste insuffisant) : utiliser `mono-ink`.
+- Jamais d'ombre, dégradé ni contour. Pas de point Citron/Corail sur fond clair (contraste insuffisant) : utiliser `mono-ink`, ou la version « themable » dans une surface claire (`data-surface="light"`), où le point prend la couleur du texte via `--vb-logo-dot`.
 
 ## Régénérer
 ```bash

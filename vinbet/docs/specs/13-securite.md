@@ -1,6 +1,6 @@
 # 13 — Sécurité : exigences vérifiables
 
-> **Statut :** ⏳ **proposé, en attente de validation du porteur du projet** · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale).
 > **Principe :** chaque ligne est **testable**. `[x]` = déjà livré **et** couvert par un test (L0) ; `[ ]` = à livrer dans le lot indiqué. Référentiel : OWASP ASVS niveau 2 (chapitres retenus ci-dessous) et OWASP Top 10.
 
 ## 1. En-têtes HTTP exacts
@@ -18,13 +18,13 @@
 | `Cross-Origin-Resource-Policy` | `same-origin` | `/api/*` |
 | `Cache-Control` | `no-store` (API) · `no-cache` + `Vary: Cookie` (HTML) · `immutable` 1 an (`/_app/immutable/*`) | selon route |
 
-Ajouts L1 : le widget Turnstile exige d'élargir la CSP **de la seule page `/connexion`** : `script-src … https://challenges.cloudflare.com`, `frame-src https://challenges.cloudflare.com`, `connect-src … https://challenges.cloudflare.com`. Aucune autre page n'est élargie. Pas de `unsafe-inline` pour les scripts ; seule dérogation : `style-src-attr 'unsafe-inline'` (annonceur de routes SvelteKit, attribut `style` uniquement).
+Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.com` à `script-src`, `frame-src` et `connect-src`. La SPA n'a qu'un seul `index.html` : cette extension est **globale** (une CSP par page est impossible en SPA statique) ; seul ce domaine est ajouté. Pas de `unsafe-inline` pour les scripts ; seule dérogation : `style-src-attr 'unsafe-inline'` (annonceur de routes SvelteKit, attribut `style` uniquement).
 
 ## 2. Liste ASVS retenue
 
 ### V2 — Authentification
 - [ ] (L1) Code OTP 6 chiffres, aléatoire cryptographique, haché HMAC avec pepper, comparaison en temps constant, usage unique, expiration 5 min, 5 essais (doc 06).
-- [ ] (L1) Quotas par numéro, IP (hachée), pays et global ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable.
+- [ ] (L1) Délais de renvoi **progressifs** par numéro (60 s → 1 h) et par IP hachée ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable. Pas de plafond par pays ni global (décision du 6/12/2026) : volume surveillé par log `otp.volume`.
 - [ ] (L1) Aucune énumération de comptes (réponses de même forme, même statut, même messages).
 - [ ] (L5) Step-up OTP avant retrait ; gel des retraits 24 h après changement d'appareil.
 
@@ -71,7 +71,7 @@ Ajouts L1 : le widget Turnstile exige d'élargir la CSP **de la seule page `/con
 Ordre invariant : taille du corps → JSON → schéma Valibot strict → règles métier (`phone.ts`, doc 03) → quotas → effet. Toute valeur rejetée renvoie `validation_failed` avec la **liste des champs**, jamais la valeur reçue. Les identifiants d'URL sont des UUID validés avant toute requête SQL.
 
 ## 5. Quotas par route
-Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (numéro, IP, pays, global, en base). Dépassement : `429` + `Retry-After`. Alerte quand le quota pays atteint 80 % ou que le plafond global est touché (canal à définir, I-07).
+Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (délais progressifs par numéro et par IP, en base). Dépassement : `429` + `Retry-After`. Surveillance non bloquante du volume de SMS par pays et par jour (log `otp.volume`) ; canal d'alerte à définir (I-07).
 
 ## 6. Secrets
 | Nom | Lot | Emplacement | Rotation |
@@ -93,7 +93,7 @@ Durcissement défini au doc 14 § 8 (aucun port entrant, `ufw`, SSH par clés, u
 - [x] Aucun secret dans les logs/erreurs du relais Go ; configuration invalide = refus de démarrer.
 - [ ] (L1) Parcours OTP complet : aucun OTP, jeton ou IP en clair dans les logs ni en base (`code_hash`/`token_hash`/`ip_hash` uniquement).
 - [ ] (L1) Énumération : réponses de `otp/start` indiscernables (forme, statut) pour numéro connu / inconnu.
-- [ ] (L1) Brute force : 6ᵉ essai refusé ; défi remplacé invalide ; défi réutilisé refusé.
+- [ ] (L1) Brute force : 6ᵉ essai refusé ; défi remplacé invalide ; défi réutilisé refusé ; délais de renvoi progressifs respectés.
 - [ ] (L1) Fixation de session : le cookie après connexion diffère de tout cookie antérieur.
 - [ ] (L1) `npm audit --audit-level=high` sans échec (déjà en CI).
 

@@ -6,7 +6,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lot terminé : L0** (squelette, outillage, santé) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10. **Lot en cours : L1** (inscription OTP) : docs 04, 05, 06 et 13 **rédigés, en attente de validation — ne pas coder avant** (puis implémenter, vérifier les critères de sortie, mettre à jour ce fichier). Mettre à jour cette ligne à chaque fin de lot.
+- **Lot terminé : L0** (squelette, outillage, santé) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10. **Lot en cours : L1** (inscription OTP) : docs 04, 05, 06 et 13 **validés le 6/12/2026** ; implémentation en cours (vérifier les critères de sortie, puis mettre à jour ce fichier). Mettre à jour cette ligne à chaque fin de lot.
 - Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Pas encore de table métier : la seule migration est technique (`pgcrypto`).
 
 ## Documents à lire
@@ -24,7 +24,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ### Les autres docs se rédigent au fur et à mesure
 
-Existent : **01, 02, 03, 14, 17, 18**, et — **en attente de validation du porteur du projet** — **04, 05, 06, 13** (rédigés pour L1 ; 04, 05 et 13 seront complétés lot par lot). Les autres (07 grand livre, 08 paiements, 09 socle jeux, 10 fiches jeux, 11 front, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
+Existent : **01, 02, 03, 14, 17, 18**, et **04, 05, 06, 13** (validés le 6/12/2026 pour L1 ; 04, 05 et 13 seront complétés lot par lot). Les autres (07 grand livre, 08 paiements, 09 socle jeux, 10 fiches jeux, 11 front, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
 
 Procédure au début de chaque lot :
 1. Lire dans le doc 17 la liste des docs requis du lot.

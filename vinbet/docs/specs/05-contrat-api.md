@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ⏳ **proposé, en attente de validation du porteur du projet** · **Périmètre actuel : routes de L0 et de L1.** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1.** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -17,7 +17,7 @@
 | `POST /api/auth/logout` | session (tout statut) | L1 | `no-store` | 20 req / 60 s |
 | `GET /api/_dev/last-otp` | **`APP_ENV=local` seulement** | L1 | `no-store` | — |
 
-Les quotas « par IP » utilisent le binding Workers Rate Limiting (`AUTH_LIMITER`, clé = `CF-Connecting-IP`) ; dépassement → `429 rate_limited` + `Retry-After`. Ils s'ajoutent aux quotas métier par numéro, IP et pays (compteurs en base, doc 06 § 2).
+Les quotas « par IP » utilisent le binding Workers Rate Limiting (`AUTH_LIMITER`, clé = `CF-Connecting-IP`) ; dépassement → `429 rate_limited` + `Retry-After`. Ils s'ajoutent aux **délais progressifs** par numéro et par IP (compteurs en base, doc 06 § 2) ; il n'y a **aucun plafond par pays ni global**.
 
 ## 2. Types communs
 
@@ -57,8 +57,8 @@ Réponse `200` (identique que le compte existe ou non) :
 | `phone_invalid` | 422 | `{ "hint": "bj_add_01" }` (Bénin seulement, doc 03 § 2) |
 | `phone_not_mobile` | 422 | — |
 | `turnstile_failed` | 403 | — |
-| `otp_resend_too_soon` | 429 | `{ "retryAfterSeconds": 41 }` |
-| `otp_rate_limited` | 429 | `{ "retryAfterSeconds": 3600 }` (numéro, IP, pays, global ou blocage 1 h) |
+| `otp_resend_too_soon` | 429 | `{ "retryAfterSeconds": 41 }` (délai **progressif** par numéro, doc 06 § 2) |
+| `otp_rate_limited` | 429 | `{ "retryAfterSeconds": 900 }` (délai progressif par IP, ou blocage 1 h d'un numéro) |
 | `sms_unavailable` | 503 | — |
 
 ### `POST /api/auth/otp/verify`

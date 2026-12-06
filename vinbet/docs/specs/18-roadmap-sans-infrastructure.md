@@ -69,7 +69,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | Lot | État |
 |---|---|
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
-| L1 | docs 04, 05, 06, 13 rédigés — **en attente de validation** (6/12/2026) |
+| L1 | docs validés le 6/12/2026 — **en cours** |
 | L2 | à faire |
 | L3 | à faire |
 | L4 | à faire |

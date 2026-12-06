@@ -1,6 +1,6 @@
 # 06 — Authentification : OTP, sessions, comptes
 
-> **Statut :** ⏳ **proposé, en attente de validation du porteur du projet** (aucun code L1 avant validation) · **Lot :** L1 · **Prérequis :** docs 01 (DF-02, DF-03, DF-31), 03, 05, 13.
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lot :** L1 · **Prérequis :** docs 01 (DF-02, DF-03, DF-31), 03, 05, 13.
 > **Principe :** un seul parcours « numéro → code → (prénom + nom) → accueil » pour l'inscription **et** la connexion. Le numéro E.164 est l'identifiant. Les valeurs ci-dessous sont des **propositions chiffrées** : les points marqués ❓ sont à valider.
 
 ## 1. Parcours et écrans
@@ -22,11 +22,9 @@ Navigation : sans session → `/connexion` ; `PENDING_PROFILE` → `/bienvenue` 
 | Code OTP | **6 chiffres**, `crypto.getRandomValues`, tirage uniforme (rejet des valeurs ≥ 4 294 000 000 pour éviter tout biais de modulo), zéros initiaux conservés | |
 | Validité | **5 min** | `expires_at = created_at + 5 min` |
 | Essais | **5** codes faux ; le 5ᵉ verrouille le défi | le 6ᵉ essai (même correct) → `otp_locked` |
-| Renvoi | pas avant **60 s** | `otp_resend_too_soon` + `retryAfterSeconds` |
-| Envois par numéro | **3 / heure** | glissant |
-| Envois par IP (haché) | **10 / heure** | |
-| Envois par pays | **❓ 1 000 / jour et par pays** | protection *SMS pumping* ; alerte à 80 % |
-| Plafond global | **❓ 3 000 / jour** (`SMS_DAILY_CAP`) | coupe-circuit : au-delà `otp_rate_limited` pour tous |
+| **Délai avant un nouvel OTP (même numéro)** | **progressif** : 1er envoi → attendre **60 s** · 2ᵉ → **2 min** · 3ᵉ → **5 min** · 4ᵉ → **15 min** · 5ᵉ et suivants → **1 h** | `n` = nombre de défis créés pour ce numéro sur 24 h glissantes ; `resend_available_at = created_at + D[min(n,5)]` ; erreur `otp_resend_too_soon` + `retryAfterSeconds` |
+| **Délai par IP (hachée)** | **10 envois par heure sans délai** (réseaux mobiles à IP partagée), puis délais progressifs **1 min · 2 min · 5 min · 15 min · 1 h** entre deux envois | `m` = envois de l'IP sur 60 min ; si `m ≥ 10`, attente = `D[min(m−10,4)]` depuis son dernier envoi ; erreur `otp_rate_limited` |
+| Plafonds par pays et global | **aucun** (décision du porteur du projet, 6/12/2026) | protection *SMS pumping* = Turnstile + délais progressifs + **surveillance non bloquante** (log `otp.volume` par pays/jour, alerte à définir, I-07). À réévaluer avec le fournisseur SMS (I-08) |
 | Verrouillages répétés | 3 défis `LOCKED` pour un numéro en 1 h → **blocage du numéro 1 h** (`otp_rate_limited`) | anti brute force distribué |
 | Session : inactivité | **7 jours** glissants | `idle_expires_at` |
 | Session : durée absolue | **30 jours** | `absolute_expires_at` |
@@ -39,9 +37,9 @@ Navigation : sans session → `/connexion` ; `PENDING_PROFILE` → `/bienvenue` 
 **`POST /api/auth/otp/start`** (doc 05 pour les schémas) :
 1. Valider le corps (Valibot) puis le numéro avec `phone.ts` (doc 03 § 2) → `country_not_supported` / `phone_invalid` / `phone_not_mobile`. **Aucun SMS, aucune écriture** si l'une de ces erreurs survient.
 2. Vérifier Turnstile (§ 4) → `turnstile_failed`.
-3. Contrôler les quotas de § 2 par comptage sur `otp_challenges` (`phone_e164`, `ip_hash`, `country_iso2`, `created_at`) → `otp_rate_limited` ; renvoi trop tôt → `otp_resend_too_soon`.
+3. Calculer les délais progressifs de § 2 par comptage sur `otp_challenges` (`phone_e164`, `ip_hash`, `created_at`) : attente numéro non écoulée → `otp_resend_too_soon` ; attente IP non écoulée ou numéro bloqué (3 verrouillages en 1 h) → `otp_rate_limited`. Les défis `SUPERSEDED`, `EXPIRED` et `LOCKED` comptent dans `n` (un envoi raté consomme son rang).
 4. Dans **une transaction** : passer les défis `PENDING` du même numéro à `SUPERSEDED` ; insérer le nouveau défi (`id` UUID, `code_hash`, `expires_at`, `resend_available_at = now()+60 s`).
-5. Envoyer le SMS via `SmsProvider`. Si l'envoi échoue : le défi passe à `EXPIRED`, réponse `sms_unavailable` (503), **le quota consommé n'est pas rendu** (anti-abus).
+5. Envoyer le SMS via `SmsProvider`. Si l'envoi échoue : le défi passe à `EXPIRED`, réponse `sms_unavailable` (503), **le rang d'envoi consommé n'est pas rendu** (anti-abus).
 6. Répondre **identiquement que le compte existe ou non** (pas d'énumération de comptes).
 
 **Hachage du code :** `code_hash = HMAC-SHA256(OTP_PEPPER, challengeId ‖ ":" ‖ code)`. **Hachage de l'IP :** `ip_hash = HMAC-SHA256(OTP_PEPPER, "ip:" ‖ ip)` — l'IP en clair n'est jamais stockée ni journalisée.
@@ -102,8 +100,9 @@ interface SmsProvider {
 3. **Étant donné** `country=BJ` et `97505050`, **alors** `phone_invalid`.
 4. **Étant donné** un défi actif, **quand** 5 codes faux, **alors** le défi est `LOCKED` ; **quand** un 6ᵉ essai avec le **bon** code, **alors** `otp_locked`.
 5. **Étant donné** un code expiré (+5 min 1 s), **alors** `otp_expired`. **Étant donné** un code déjà utilisé, **alors** `otp_invalid`.
-6. **Étant donné** un renvoi avant 60 s, **alors** `otp_resend_too_soon` ; un nouveau défi remplace l'ancien (l'ancien code devient invalide).
-7. **Étant donné** 3 envois en 1 h pour un numéro, **alors** le 4ᵉ → `otp_rate_limited` ; idem 10 par IP, 1 000 par pays, 3 000 global.
+6. **Étant donné** un numéro déjà servi une fois, **quand** un renvoi a lieu avant 60 s, **alors** `otp_resend_too_soon` avec `retryAfterSeconds` ≤ 60 ; à 60 s, nouveau défi (l'ancien code devient invalide).
+7. **Étant donné** des envois successifs pour un même numéro, **alors** les attentes imposées sont 60 s, 2 min, 5 min, 15 min, puis 1 h (et 1 h ensuite) ; les 24 h écoulées, le compteur retombe à 0.
+7 bis. **Étant donné** 10 envois en 1 h depuis une IP (numéros différents), **alors** le 11ᵉ passe, le 12ᵉ exige 1 min, le suivant 2 min, etc. ; une autre IP n'est pas affectée.
 8. **Étant donné** un nouveau numéro, **quand** verify OK, **alors** compte `PENDING_PROFILE`, cookie posé (`HttpOnly`, `SameSite=Lax`, et `__Host-`/`Secure` hors local) ; **le même numéro** ensuite → même `user.id`, aucun doublon.
 9. **Étant donné** deux `verify` concurrents du même nouveau numéro, **alors** un seul `users` créé.
 10. **Étant donné** un `PENDING_PROFILE`, **quand** il appelle toute route hors `me`/`logout`, **alors** `profile_incomplete`.

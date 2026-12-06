@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ⏳ **proposé, en attente de validation du porteur du projet** · **Périmètre actuel : tables du lot L1** (auth, audit). Les tables des autres lots (`games` L2, `ledger_*` L3, `deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables du lot L1** (auth, audit). Les tables des autres lots (`games` L2, `ledger_*` L3, `deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -80,10 +80,9 @@ CREATE TABLE otp_challenges (
 );
 -- Un seul défi actif par numéro et par usage.
 CREATE UNIQUE INDEX otp_one_pending_per_phone ON otp_challenges (phone_e164, purpose) WHERE status = 'PENDING';
--- Quotas (comptages glissants).
+-- Délais progressifs (comptages glissants par numéro et par IP).
 CREATE INDEX otp_phone_created_idx   ON otp_challenges (phone_e164, created_at DESC);
 CREATE INDEX otp_ip_created_idx      ON otp_challenges (ip_hash, created_at DESC);
-CREATE INDEX otp_country_created_idx ON otp_challenges (country_iso2, created_at DESC);
 CREATE INDEX otp_created_idx         ON otp_challenges (created_at);   -- purge
 
 CREATE TABLE sessions (
@@ -145,7 +144,7 @@ DROP FUNCTION set_updated_at();
 - **Transitions de `users.status`** : `PENDING_PROFILE → ACTIVE` (saisie du nom) ; `ACTIVE ↔ SUSPENDED` (back-office, L8).
 - **Événements d'audit L1** : `auth.otp_started`, `auth.otp_verified`, `auth.otp_failed`, `auth.otp_locked`, `auth.login`, `auth.logout`, `user.created`, `user.profile_completed`. `metadata` ne contient que : `country`, `phoneMasked`, `challengeId`, `attemptsLeft`. Le téléphone n'y figure **jamais** en clair.
 - **Purge** (cron horaire `0 * * * *`, doc 14 § 3) : `DELETE FROM otp_challenges WHERE created_at < now() - interval '24 hours'` ; `DELETE FROM sessions WHERE absolute_expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days'`. `audit_log` n'est jamais purgé automatiquement (durée de conservation à fixer avec le juridique, hors périmètre).
-- **Comptages de quotas** : lisent `otp_challenges` (index ci-dessus) ; la purge à 24 h couvre les fenêtres de 1 h et de 1 jour.
+- **Délais progressifs** : `n` (numéro, 24 h) et `m` (IP, 1 h) se lisent par comptage sur `otp_challenges` (index ci-dessus) ; la purge à 24 h couvre ces fenêtres. Les statistiques par pays se lisent dans les logs `otp.volume`, pas par un index dédié.
 
 ## 4. Critères d'acceptation (→ tests de migration et d'intégration)
 

@@ -82,6 +82,8 @@ Pas de moteur externe ni de fournisseur de jeux. Les 5 jeux reposent sur un **so
 
 ## 4. Ordre de production recommandé
 
+> **État au 6/12/2026 :** rédigés : **0** (`vinbet/CLAUDE.md`), **1**, **2**, **3** (+ `packages/shared/src/countries.ts`), **14**, **17** (dans `vinbet/docs/specs/`). Les autres se rédigent juste avant leur lot.
+
 1. **Avant la première ligne de code :** 0, 1, 2, 3, 14, 17. Avec ces six-là, Claude Code peut monter le squelette (lot L0).
 2. **Avant chaque lot**, rédiger ou finaliser **seulement** les docs que ce lot consomme :
 

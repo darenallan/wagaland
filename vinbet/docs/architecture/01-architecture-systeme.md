@@ -18,7 +18,7 @@
 | D5 | **Grand livre en partie double**, montants en **entiers** (unités mineures), soldes jamais calculés côté client | L'intégrité des soldes est l'actif n° 1. |
 | D6 | **Webhook = signal, `/verify/` = vérité** | Aucun crédit sans revérification auprès de SasPay, et des tâches cron rattrapent les webhooks perdus. |
 | D7 | **OTP maison** (SMS via un fournisseur derrière une interface) et **sessions serveur** en cookie `__Host-` | Pas de JWT dans `localStorage`, révocation immédiate. |
-| D8 | **Lancement limité à la zone XOF (UEMOA)** : BF, BJ, CI, ML, NE, SN, TG | Une seule devise, aucun change, des retraits sans `currency_country_mismatch`. |
+| D8 | **Liste fermée de 7 pays (zone XOF), confirmée** : Burkina Faso, Côte d'Ivoire, Bénin, Togo, Sénégal, Mali, Niger | Seuls ces indicatifs sont acceptés à l'inscription. Une seule devise, aucun change, des retraits sans `currency_country_mismatch`. |
 | D9 | **Catalogue de jeux piloté par les données** (table `games` + `engine_type`) | Les 5 placeholders se remplacent sans toucher au code de navigation. |
 
 ---
@@ -162,7 +162,7 @@ sequenceDiagram
 Règles clés :
 
 - **Pays de référence = pays déduit du numéro E.164**, pas de l'IP ni du seul sélecteur. Le sélecteur sert d'aide à la saisie ; si l'utilisateur choisit « Burkina Faso » et tape un `+225…`, le serveur retient `CI` et l'interface l'affiche. `users.country_iso2` est **immuable** côté utilisateur (modification réservée au support, avec trace d'audit).
-- Liste blanche de pays au lancement : **BF, BJ, CI, ML, NE, SN, TG** (cf. D8). Les autres pays reçoivent « Bientôt disponible » **avant** tout envoi de SMS, ce qui évite de payer des SMS inutiles.
+- **Liste fermée de pays (confirmée) :** le sélecteur ne propose que **BF (+226), CI (+225), BJ (+229), TG (+228), SN (+221), ML (+223), NE (+227)** (cf. D8). Le serveur rejette tout autre indicatif **avant** tout envoi de SMS. Source unique : `packages/shared/countries.ts` (cf. [02](02-documents-de-cadrage-claude-code.md), doc n° 3).
 - OTP : 6 chiffres via `crypto.getRandomValues`, stocké en `HMAC-SHA256(pepper, challengeId‖code)`. TTL de 5 min, 5 essais, renvoi après 60 s, au plus **3 envois par numéro et par heure** et **10 par IP et par heure**, plus un plafond journalier par préfixe pays (protection contre le *SMS pumping*).
 - Session : jeton opaque de 256 bits, seul son SHA-256 est stocké. Expiration après 7 jours d'inactivité, durée absolue de 30 jours. Révocable depuis le back-office.
 - **Step-up OTP** obligatoire pour : retrait, changement d'appareil + retrait, modification de limites de jeu responsable à la hausse.
@@ -410,7 +410,7 @@ app.post("/api/webhooks/saspay", async (c) => {
 | Sauvegardes / PITR | Time Travel 30 j | PITR (option payante) + `pg_dump` |
 | Outillage back-office, reporting, audit | Limité | Riche (SQL, extensions, connecteurs BI) |
 | Latence depuis un Worker | ✅ Native | ⚠️ +1 aller-retour vers la région UE, atténué par **Hyperdrive** et le *Smart Placement* |
-| Coût de départ | ~0 € | ~25 $/mois (plan Pro ; le plan gratuit **se met en pause** : inacceptable en prod) |
+| Coût de départ | ~0 € | ~25 $/mois (plan payant retenu dès le lancement ; seul le plan gratuit se met en pause) |
 | Verrouillage | Cloudflare | Postgres standard, portable partout |
 
 **Décision : Supabase PostgreSQL dès le jour 1**, utilisé comme **simple Postgres managé**. Seul le Worker y accède via Hyperdrive. Data API/PostgREST désactivée, pas de clé `anon` dans le front, rôle applicatif sans `SUPERUSER`. La raison n'est pas le volume (D1 suffirait) : c'est la **sémantique transactionnelle d'un grand livre d'argent réel**. Migrer un grand livre financier plus tard est la migration la plus risquée qui soit. Mieux vaut payer 25 $/mois maintenant.
@@ -436,24 +436,24 @@ app.post("/api/webhooks/saspay", async (c) => {
 | F7 | Statuts paiement/payout : `PENDING`, `SUCCESS`, `FAILED` (`CANCELLED` « jamais atteint actuellement » sur le payin) | Machine d'état simple côté SasPay |
 | F8 | `/verify/` revérifie toujours l'état réel côté gateway | Source de vérité avant tout crédit (D6) |
 | F9 | Limite de **300 requêtes/min** par compte. `/networks/` est paginé et sans filtre pays | Mise en cache des référentiels (réseaux, tarifs) pendant ~1 h |
-| F10 | Pays UEMOA couverts : BF (moov, orange), BJ (celtiis, moov, mtn), CI (moov, mtn, orange, wave), ML (mobi_cash, moov, orange), NE (airtel), SN (freemoney, orange, wave, wizall), TG (moov, togocel) | Périmètre D8 |
+| F10 | Pays UEMOA couverts : BF (moov, orange), BJ (celtiis, moov, mtn), CI (moov, mtn, orange, wave), ML (mobi_cash, moov, orange), NE (airtel **uniquement**, voir le point Niger dans [02](02-documents-de-cadrage-claude-code.md)), SN (freemoney, orange, wave, wizall), TG (moov, togocel) | Périmètre D8 |
 | F11 | Orange Money BF et CI : OTP USSD **avant** paiement (`otp`). Wizall SN et Coris BJ : OTP **après** (`/confirm-otp/`) | Écrans spécifiques par réseau, pilotés par `my-rates` |
 | F12 | Sandbox : le dernier chiffre du numéro détermine le résultat (`0` succès, `1` échec, `2` solde insuffisant, `9` reste en attente) | Tests E2E déterministes |
 | F13 | Un Worker Cloudflare n'a pas d'IP de sortie fixe dédiée (les IP de sortie dédiées sont une option Entreprise) | Confirme D4 |
-| F14 | Le plan gratuit Supabase se met en pause après inactivité | Plan Pro obligatoire en prod |
+| F14 | Seul le plan **gratuit** Supabase se met en pause après inactivité ; un plan payant ne l'est pas (à reconfirmer sur la page tarifaire au moment de souscrire) | Plan payant dès le lancement : **aucun programme de réveil nécessaire**. Un contrôle de santé (`SELECT 1`) sert à l'alerte, pas au maintien en éveil |
 
 ### 5.2 Hypothèses à vérifier (avant la conception détaillée)
 
 | ID | Hypothèse | Comment la lever |
 |---|---|---|
 | H1 | Sur le checkout hébergé, `country` **présélectionne** le pays mais l'utilisateur peut peut-être en changer (pas de verrouillage documenté) | Test en sandbox ; demande au support SasPay. Sans impact si le softpay reste le flux principal |
-| H2 | SasPay **accepte l'activité de jeux d'argent** (KYB/KYC marchand, conditions d'usage) | **Bloquant.** Confirmation écrite + contrat avant tout développement paiement |
+| H2 | SasPay **accepte l'activité de jeux d'argent** (KYB/KYC marchand, conditions d'usage) | Traité par l'équipe business/juridique en parallèle ; le développement avance en **sandbox** |
 | H3 | Une adresse email technique `u-<uuid>@pay.<domaine>` est acceptée dans `customer.email` et n'entraîne pas d'envoi gênant | Test sandbox + question au support |
 | H4 | Le corps d'un webhook est identique d'une tentative à l'autre (seul le timestamp change) | Observer les `webhook-logs` en sandbox |
 | H5 | `metadata` envoyée sur softpay/checkout est restituée quelque part (le payload webhook documenté ne la contient pas) | Test sandbox. Sinon, corrélation par `id` SasPay stocké (déjà prévue) |
 | H6 | Délai réel de crédit et taux d'échec par opérateur (Orange BF, Moov BF, Wave CI…) | Pilote réel à petits montants |
 | H7 | Coût et délivrabilité des SMS OTP par pays et par fournisseur ; disponibilité d'un canal WhatsApp moins cher | Appel d'offres sur 2-3 fournisseurs |
-| H8 | Exigences légales par pays : licence de jeux, éventuel monopole d'une loterie nationale, localisation des données, âge minimum | Document de cadrage réglementaire (§ 6, n° 1) |
+| H8 | Exigences légales par pays (licences, âge, localisation des données…) | **Hors périmètre technique** : équipe juridique en parallèle. Le code expose des points d'extension (doc de cadrage n° 15) |
 | H9 | La région Supabase la plus proche offre une latence acceptable depuis l'Afrique de l'Ouest | Mesure réelle depuis plusieurs PoP Cloudflare (Abidjan, Dakar, Lagos…) |
 
 ### 5.3 Risques et garde-fous
@@ -475,7 +475,7 @@ app.post("/api/webhooks/saspay", async (c) => {
 | Blanchiment (dépôt puis retrait sans jeu) | Haute | Exigence de mise minimale avant retrait, paliers KYC, seuils de revue manuelle, journal d'audit |
 | **Mineurs / jeu responsable** | Haute (légal et éthique) | Déclaration 18+ à l'inscription, KYC avant le premier retrait au-delà d'un seuil, limites de dépôt, auto-exclusion, rappels de temps de jeu ; aucune mécanique de pression (cf. `docs/brand/05`) |
 | Mise en cache d'un solde ou d'une donnée personnelle par le SW | Moyenne | `NetworkOnly` + `no-store` sur `/api/*`, tests automatisés du SW |
-| Licence absente dans un pays cible | **Bloquante** | Aucun lancement avant le cadrage réglementaire (§ 6, n° 1) |
+| Exigences juridiques arrivant après le développement | Moyenne | Points d'extension prévus dès le départ (pages de contenu, CGU versionnées, `kyc_level`, limites joueur, drapeaux par pays) |
 
 ### 5.4 Sécurité « by design » (OWASP ASVS niveau 2 visé)
 
@@ -488,27 +488,9 @@ app.post("/api/webhooks/saspay", async (c) => {
 
 ---
 
-## 6. Documents de cadrage à rédiger avant la conception
+## 6. Documents de cadrage
 
-Ordre recommandé : les deux premiers sont des **go/no-go**. Inutile de concevoir des paiements si l'activité n'est ni autorisée ni acceptée par le PSP.
-
-| # | Document | Objectif | Ce qu'il doit trancher |
-|---|---|---|---|
-| 1 | **Cadrage réglementaire et conformité** | Savoir où et comment on a le droit d'opérer | Pays de lancement (sous-ensemble de BF, BJ, CI, ML, NE, SN, TG), licence ou partenariat par pays, âge légal, obligations LBC/FT (paliers KYC, seuils), localisation des données, fiscalité des gains, mentions obligatoires |
-| 2 | **Qualification SasPay et contrat** | Lever H2 à H6 avec preuves sandbox | Acceptation de l'activité de jeux, frais par réseau et `fee_charge_mode` (qui paie les frais ?), whitelist IP, liquidité et règlement par pays, SLA/support, comportement exact de `country` sur le checkout, email technique, plan de secours PSP |
-| 3 | **PRD MVP (spécification fonctionnelle)** | Figer le périmètre utilisateur | Écrans et parcours (inscription, catalogue, caisse, historique, profil, jeu responsable), montants min/max de dépôt et retrait, messages d'erreur, ce qui est hors MVP (carte, email, multi-devise) |
-| 4 | **Modèle de données et grand livre** | Garantir l'intégrité financière | Plan de comptes, écritures par opération, invariants, états et transitions de `deposits`/`withdrawals`/`bets`, conventions de montants et devises, politique de corrections manuelles |
-| 5 | **Spécification paiements (dépôts, retraits, réconciliation)** | Rendre les flux argent déterministes | Machines d'état détaillées, règles d'auto-approbation des retraits, délais d'expiration, traitement des états `UNKNOWN`, cron de réconciliation, alertes, procédure de remboursement |
-| 6 | **Spécification authentification, OTP et sessions** | Sécuriser l'entrée et le compte | Fournisseur SMS (+ secours), quotas, politique de step-up, gestion d'un changement de numéro, recyclage de numéros, révocation, appareils de confiance |
-| 7 | **Modèle de menaces et exigences de sécurité** | Recenser attaques et contre-mesures | STRIDE par flux, exigences ASVS retenues, gestion et rotation des secrets, durcissement du relais, plan de tests d'intrusion avant lancement |
-| 8 | **Spécification moteur de jeux et équité** | Encadrer les 5 jeux et le premier moteur (Crash) | RTP par jeu, RNG *provably fair* (engagement/révélation), règles de mise et plafonds de gain, gestion d'une déconnexion en cours de manche, besoin de certification RNG |
-| 9 | **Jeu responsable et protection des joueurs** | Respect légal et éthique | Limites (dépôt, perte, session), auto-exclusion, rappels de réalité, signalement, contenu de l'aide, indicateurs de risque suivis |
-| 10 | **ADR (Architecture Decision Records)** | Tracer les choix de ce document | ADR-001 TypeScript/Workers, ADR-002 Postgres/Supabase vs D1, ADR-003 relais Go à IP fixe, ADR-004 softpay principal + checkout en secours, ADR-005 zone XOF au lancement |
-| 11 | **Spécification PWA, performance et cache** | Expérience mobile fiable sans risque | Manifeste, stratégie SW par route, budget de performance, politique de mise à jour, support iOS, langues (FR d'abord), accessibilité |
-| 12 | **Back-office, support et rôles** | Opérer la plateforme au quotidien | Rôles (support, finance, admin), actions permises, double validation au-delà d'un seuil, journal d'audit, gestion du catalogue de jeux |
-| 13 | **Exploitation : environnements, CI/CD, observabilité, PRA** | Tenir en production | Environnements (local, sandbox, staging, prod), pipeline et migrations, logs/métriques/alertes, runbooks incidents paiement, RPO/RTO, sauvegardes et tests de restauration |
-| 14 | **Protection des données personnelles** | Conformité aux lois nationales de protection des données | Registre des traitements, durées de conservation (KYC, transactions), droits des utilisateurs, sous-traitants (SasPay, SMS, Supabase, Cloudflare), transferts hors du pays |
-| 15 | **Stratégie de tests et recette** | Prouver que l'argent ne se perd pas | Tests unitaires du grand livre (propriétés/invariants), E2E avec numéros sandbox, tests de concurrence (double clic, webhooks rejoués), recette pilote à petits montants |
+La liste des documents à rédiger pour que **Claude Code** puisse coder la plateforme (spécifications techniques uniquement, le juridique étant traité en parallèle par une autre équipe) se trouve dans [`02-documents-de-cadrage-claude-code.md`](02-documents-de-cadrage-claude-code.md).
 
 ---
 

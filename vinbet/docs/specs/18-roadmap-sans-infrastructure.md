@@ -1,0 +1,80 @@
+# 18 — Roadmap sans infrastructure
+
+> **Statut :** feuille de route de travail, établie le 6/12/2026 · **Pour :** le porteur du projet et Claude Code.
+> **Contexte :** pour l'instant, impossible de créer un projet Supabase, de créer un Worker Cloudflare ou d'ajouter des secrets GitHub. Ce document liste ce qu'on peut développer **avant** d'installer ces services, et ce qui restera à faire ensuite.
+> **Référence :** le plan complet reste le [doc 17](17-plan-de-livraison.md). Ce document ne le remplace pas : il indique, lot par lot, la partie faisable dès maintenant.
+
+## 1. Pourquoi c'est possible
+
+Tout tourne **en local**, sans aucun compte (doc 14 § 1 et § 10) :
+
+| Service réel (bloqué) | Remplaçant local |
+|---|---|
+| Supabase (PostgreSQL) | PostgreSQL 17 en Docker |
+| Worker Cloudflare (déployé) | `wrangler dev` : Worker, Queues, Cron Triggers et Durable Objects émulés en local, sans compte |
+| SMS OTP | Faux fournisseur SMS : code affiché dans les logs locaux |
+| Turnstile | Clés de test publiques de Cloudflare (toujours valides) |
+| SasPay (sandbox et live) | `tools/fake-saspay` (port 8788), écrit d'après la doc officielle SasPay |
+| VPS du relais de payout | Relais Go lancé en local, faux relais intégré à `fake-saspay` |
+| Secrets GitHub | Inutiles pour le CI : `vinbet-ci.yml` lance PostgreSQL en service, sans secret |
+
+## 2. Ce qui est faisable, lot par lot
+
+| Lot | Faisable maintenant | Ce qui reste bloqué |
+|---|---|---|
+| **L0** Squelette, CI, santé | ✅ Tout. Le doc 14 prévoit qu'L0 se termine « en local + CI » | Déploiement staging (domaine, compte Cloudflare) |
+| **L1** Inscription OTP | ✅ Tout : écrans, API, sessions, quotas, E2E | Vrais SMS, vraies clés Turnstile |
+| **L2** Catalogue des 5 jeux | ✅ Tout | — |
+| **L3** Grand livre et portefeuille | ✅ Tout, y compris les tests de concurrence et d'invariants | — |
+| **L4** Dépôts SasPay | 🟡 Tout le code, testé contre le faux SasPay | Critère « scénarios sandbox » (clés sandbox, I-10) |
+| **L5** Retraits + relais Go | 🟡 Relais Go complet, tests, unité systemd, écrans | VPS, IP déclarée chez SasPay, test sandbox, scan de ports |
+| **L6** Socle de jeux + Envol | ✅ Tout, y compris la simulation de 1 M de manches | — |
+| **L7** Les 4 autres jeux | ✅ Tout | — |
+| **L8** Back-office | 🟡 Écrans, rôles, audit, emplacements conformité | Protection par Cloudflare Access (simulée en local seulement) |
+| **L9** Finition PWA | 🟡 Service Worker, manifeste, performance, accessibilité, checklist sécurité | Alertes de prod, test de restauration des sauvegardes, mesures sur le vrai domaine |
+
+Légende : ✅ entièrement faisable · 🟡 faisable en local, validation réelle à faire plus tard.
+
+**Bloqué jusqu'à la création des comptes :** déploiements staging et prod, surveillance et alertes, sauvegardes. Les workflows de déploiement sont créés **désactivés** (doc 14 § 6).
+
+## 3. Les vraies limites
+
+1. **Les validations du porteur du projet.** Chaque lot exige des docs qui n'existent pas encore (04 schéma, 05 API, 06 auth, 07 grand livre, 08 paiements, 09 et 10 jeux, 11 front, 12 back-office, 13 sécurité, 15 conformité, 16 tests). Claude Code les rédige, mais doit les **soumettre et attendre la validation avant de coder** (procédure de `CLAUDE.md`). Décisions attendues du porteur du projet (Claude Code propose des valeurs chiffrées) :
+   - montants minimum et maximum de dépôt et de retrait ;
+   - seuils d'auto-approbation des retraits ;
+   - mise minimum et maximum, gain maximum ;
+   - RTP (avantage de la maison) de chaque jeu.
+2. **La doc SasPay.** Le lot L4 exige une copie locale dans `docs/vendor/saspay/`. Il faut que la session puisse joindre `docs.saspay.me`, sinon le porteur du projet fournit la doc. À vérifier au début de L4.
+3. **Le risque de reprise sur L4 et L5.** Ils sont testés contre un faux SasPay. Quand les clés sandbox existeront, il faudra repasser les tests réels : quelques ajustements probables, pas de refonte.
+4. **L'outillage de la session.** Au début de L0, vérifier que la session dispose de Docker (ou d'un PostgreSQL local), de Node 24 et de Go.
+
+## 4. Ordre recommandé
+
+1. **L0 → L1 → L2 → L3** : entièrement faisables, et c'est le cœur le plus sensible (auth et argent).
+2. **L6 → L7** (jeux) : entièrement faisables, ils ne dépendent que du grand livre, pas de SasPay.
+3. **L4 → L5** en local, marqués « non validés en sandbox ».
+4. **L8**, puis **L9** pour la partie faisable.
+5. **Quand les comptes existent** : remplir le doc 14 § 10, activer le déploiement staging, repasser les tests sandbox de L4 et L5, terminer L9.
+
+> ⚠️ **Décision en attente :** l'ordre ci-dessus place L6 et L7 **avant** L4 et L5, contrairement au doc 17. À confirmer par le porteur du projet ; sinon, on garde l'ordre strict du doc 17. Si l'inversion est validée, l'inscrire dans le doc 17.
+
+## 5. Prochaine étape
+
+**L0** : aucun nouveau doc requis (01, 02, 03 et 14 déjà validés). Il peut démarrer dès la prochaine session.
+
+## 6. Suivi
+
+Mettre à jour cette colonne à la fin de chaque lot.
+
+| Lot | État |
+|---|---|
+| L0 | à faire |
+| L1 | à faire |
+| L2 | à faire |
+| L3 | à faire |
+| L4 | à faire |
+| L5 | à faire |
+| L6 | à faire |
+| L7 | à faire |
+| L8 | à faire |
+| L9 | à faire |

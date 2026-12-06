@@ -1,0 +1,22 @@
+import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { defineConfig } from 'vitest/config';
+
+// Tests d'API : dans le runtime Workers (workerd), contre une VRAIE base PostgreSQL (doc 02 § 9).
+const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  'postgres://vinbet:vinbet@localhost:5432/vinbet_test?sslmode=disable';
+
+export default defineConfig({
+  plugins: [
+    cloudflareTest({
+      wrangler: { configPath: './wrangler.jsonc' },
+      miniflare: {
+        hyperdrives: { HYPERDRIVE: TEST_DATABASE_URL },
+        bindings: { HEALTH_CACHE_TTL_MS: '0', LOG_LEVEL: 'error' },
+      },
+    }),
+  ],
+  test: {
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+  },
+});

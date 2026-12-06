@@ -1,0 +1,2 @@
+# Secrets FACTICES pour le développement local. Copier vers .dev.vars (ignoré par Git).
+# Aucune valeur réelle ici ; chaque environnement a ses propres secrets (doc 14 § 4).

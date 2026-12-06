@@ -1,0 +1,81 @@
+import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { HTTPException } from 'hono/http-exception';
+import type { HonoEnv } from './env.ts';
+import { AppError, internalErrorBody } from './lib/errors.ts';
+import { createLogger, type Logger } from './lib/logger.ts';
+import { originCheck } from './lib/origin-check.ts';
+import { requestId } from './lib/request-id.ts';
+import { apiSecurityHeaders } from './lib/security-headers.ts';
+import { serveApp } from './modules/app-shell/serve.ts';
+import { healthRoutes } from './modules/health/routes.ts';
+
+/**
+ * Construction de l'application Hono et middlewares globaux.
+ * Ordre : identifiant de requête → journal d'accès → (sur /api) en-têtes de sécurité,
+ * `no-store`, contrôle d'origine → routes.
+ */
+export function createApp(): Hono<HonoEnv> {
+  const app = new Hono<HonoEnv>();
+
+  app.use('*', requestId);
+
+  app.use(
+    '*',
+    createMiddleware<HonoEnv>(async (c, next) => {
+      const started = Date.now();
+      const log = createLogger(c.env.LOG_LEVEL, {
+        requestId: c.get('requestId'),
+        route: c.req.path,
+        method: c.req.method,
+      });
+      c.set('logger', log);
+      await next();
+      const status = c.res.status;
+      const fields = { status, durationMs: Date.now() - started };
+      if (status >= 500) log.error('request', fields);
+      else log.info('request', fields);
+    }),
+  );
+
+  app.use('/api/*', apiSecurityHeaders);
+  app.use('/api/*', originCheck);
+
+  // Routes de développement : montées SEULEMENT si APP_ENV=local, module jamais chargé sinon.
+  app.all('/api/_dev/*', async (c) => {
+    if (c.env.APP_ENV !== 'local') throw new AppError('not_found');
+    const { devRoutes } = await import('./dev/index.ts');
+    const url = new URL(c.req.url);
+    url.pathname = url.pathname.replace(/^\/api\/_dev/, '') || '/';
+    return devRoutes.fetch(new Request(url, c.req.raw), c.env, c.executionCtx);
+  });
+
+  app.route('/api/health', healthRoutes);
+
+  // Tout autre chemin /api/* : 404 au format d'erreur unique.
+  app.all('/api/*', () => {
+    throw new AppError('not_found');
+  });
+
+  // Le reste : la PWA.
+  app.all('*', serveApp);
+
+  app.onError((err, c) => {
+    if (err instanceof AppError) {
+      const headers: Record<string, string> = {};
+      if (err.code === 'rate_limited') headers['Retry-After'] = '60';
+      return c.json(err.toBody(), err.status as 400, headers);
+    }
+    if (err instanceof HTTPException) {
+      // Corps JSON mal formé, etc. : 400 générique, sans détail.
+      const code = err.status === 404 ? 'not_found' : 'validation_failed';
+      return c.json(new AppError(code).toBody(), err.status as 400);
+    }
+    // Le logger peut manquer si l'erreur survient avant le middleware de journal.
+    const log = (c.get('logger') as Logger | undefined) ?? createLogger(c.env.LOG_LEVEL);
+    log.error('unhandled_error', { err });
+    return c.json(internalErrorBody(), 500);
+  });
+
+  return app;
+}

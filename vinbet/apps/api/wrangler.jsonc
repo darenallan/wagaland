@@ -1,0 +1,56 @@
+{
+  // Configuration du Worker (doc 14 § 3). Les bindings s'ajoutent lot par lot.
+  // ATTENTION : dans Wrangler, les bindings ne sont PAS hérités par env.staging / env.production.
+  "name": "vinbet",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "placement": { "mode": "smart" },
+
+  // PWA servie par le même Worker. Le Worker passe en premier sur /api/* ET sur les pages HTML
+  // (attribution du thème A/B côté serveur, DF-34) ; les fichiers fingerprintés sont servis
+  // directement par la plateforme, sans invoquer le Worker.
+  "assets": {
+    "directory": "../web/build",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/*",
+      "!/_app/*",
+      "!/icons/*",
+      "!/themes/*",
+      "!/manifest.webmanifest",
+      "!/favicon.ico",
+      "!/robots.txt",
+    ],
+  },
+
+  // L0
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000", // ignoré en local : <a-completer> (I-04)
+      "localConnectionString": "postgres://vinbet:vinbet@localhost:5432/vinbet?sslmode=disable",
+    },
+  ],
+
+  // Limitation de débit de /api/health (par IP) : protège la base d'un sondage abusif.
+  "ratelimits": [
+    { "name": "HEALTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+  ],
+
+  // L0 : contrôle de santé interne. Les autres crons arrivent avec leur lot (doc 14 § 3).
+  "triggers": { "crons": ["*/5 * * * *"] },
+
+  "vars": {
+    "APP_ENV": "local",
+    "APP_ORIGIN": "http://localhost:5173",
+    "LOG_LEVEL": "debug",
+    "APP_VERSION": "dev",
+    "THEME_AB": "on",
+  },
+
+  // Les blocs "env.staging" et "env.production" seront ajoutés avec les informations d'infrastructure
+  // du doc 14 § 10 (domaine I-01, Hyperdrive I-04). Jamais de valeur inventée : <a-completer>.
+}

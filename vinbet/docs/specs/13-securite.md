@@ -23,35 +23,35 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 ## 2. Liste ASVS retenue
 
 ### V2 — Authentification
-- [ ] (L1) Code OTP 6 chiffres, aléatoire cryptographique, haché HMAC avec pepper, comparaison en temps constant, usage unique, expiration 5 min, 5 essais (doc 06).
-- [ ] (L1) Délais de renvoi **progressifs** par numéro (60 s → 1 h) et par IP hachée ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable. Pas de plafond par pays ni global (décision du 6/12/2026) : volume surveillé par log `otp.volume`.
-- [ ] (L1) Aucune énumération de comptes (réponses de même forme, même statut, même messages).
+- [x] (L1) Code OTP 6 chiffres, aléatoire cryptographique, haché HMAC avec pepper, comparaison en temps constant, usage unique, expiration 5 min, 5 essais (doc 06).
+- [x] (L1) Délais de renvoi **progressifs** par numéro (60 s → 1 h) et par IP hachée ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable. Pas de plafond par pays ni global (décision du 6/12/2026) : volume surveillé par log `otp.volume`.
+- [x] (L1) Aucune énumération de comptes (réponses de même forme, même statut, même messages).
 - [ ] (L5) Step-up OTP avant retrait ; gel des retraits 24 h après changement d'appareil.
 
 ### V3 — Sessions
-- [ ] (L1) Jeton 256 bits, seul le SHA-256 stocké ; cookie `__Host-vb_sid` `HttpOnly; Secure; SameSite=Lax; Path=/` sans `Domain`.
-- [ ] (L1) Jeton régénéré à chaque connexion ; inactivité 7 j, durée absolue 30 j ; révocation immédiate (vérification en base à chaque requête).
-- [ ] (L1) Rien dans `localStorage`/`sessionStorage` (test : le front n'appelle jamais ces API pour un jeton).
+- [x] (L1) Jeton 256 bits, seul le SHA-256 stocké ; cookie `__Host-vb_sid` `HttpOnly; Secure; SameSite=Lax; Path=/` sans `Domain`.
+- [x] (L1) Jeton régénéré à chaque connexion ; inactivité 7 j, durée absolue 30 j ; révocation immédiate (vérification en base à chaque requête).
+- [x] (L1) Rien dans `localStorage`/`sessionStorage` (test : le front n'appelle jamais ces API pour un jeton).
 
 ### V4 — Contrôle d'accès
-- [ ] (L1) Chaque route authentifiée déclare explicitement son niveau d'accès (`PENDING_PROFILE` / `ACTIVE`) ; par défaut `ACTIVE` exigé.
-- [ ] (L1) Un utilisateur ne lit que **ses** ressources (le `user_id` vient de la session, jamais du corps ou de l'URL).
+- [x] (L1) Chaque route authentifiée déclare explicitement son niveau d'accès (`PENDING_PROFILE` / `ACTIVE`) ; par défaut `ACTIVE` exigé.
+- [x] (L1) Un utilisateur ne lit que **ses** ressources (le `user_id` vient de la session, jamais du corps ou de l'URL).
 - [ ] (L8) RBAC support / finance / admin derrière Cloudflare Access ; chaque action admin produit une ligne d'audit.
 
 ### V5 — Validation des entrées
 - [x] (L0) Format d'erreur unique ; aucune erreur interne exposée (`internal_error` générique).
-- [ ] (L1) Tout corps/paramètre passe par un schéma Valibot **strict** (`strictObject`), taille de corps ≤ 4 Ko sur l'auth ; Unicode normalisé NFC pour les noms.
+- [x] (L1) Tout corps/paramètre passe par un schéma Valibot **strict** (`strictObject`), taille de corps ≤ 4 Ko sur l'auth ; Unicode normalisé NFC pour les noms.
 - [x] (L0) SQL paramétré uniquement ; `sql.unsafe` interdit par ESLint (`no-restricted-syntax`) hors migrations.
 
 ### V7 — Journalisation
 - [x] (L0) Logs JSON, masquage automatique des clés sensibles et des numéros (`maskPhone`) ; un champ ne peut pas écraser `level`/`msg`.
 - [x] (L0) `X-Request-Id` jamais repris d'un client (anti-injection de logs).
-- [ ] (L1) Ni OTP, ni jeton, ni cookie, ni IP en clair dans les logs (test qui parcourt les logs d'un parcours complet). Exception : le **faux** SMS en `APP_ENV=local`.
-- [ ] (L1) Événements d'audit d'authentification (doc 04 § 3).
+- [x] (L1) Ni OTP, ni jeton, ni cookie, ni IP en clair dans les logs (test qui parcourt les logs d'un parcours complet). Exception : le **faux** SMS en `APP_ENV=local`.
+- [x] (L1) Événements d'audit d'authentification (doc 04 § 3).
 
 ### V8 — Protection des données
 - [x] (L0) `/api/*` en `no-store` ; jamais de cache sur les données personnelles ou financières (DF-32).
-- [ ] (L1) Numéro complet visible uniquement par son propriétaire ; masqué partout ailleurs (logs, audit, back-office par défaut).
+- [x] (L1) Numéro complet visible uniquement par son propriétaire ; masqué partout ailleurs (logs, audit, back-office par défaut).
 - [ ] (L9) Test automatisé : aucune réponse `/api/*` (hors catalogue) en cache Service Worker.
 
 ### V9 — Communications

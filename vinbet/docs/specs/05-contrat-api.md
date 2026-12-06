@@ -9,7 +9,7 @@
 | Méthode et chemin | Auth | Lot | Cache | Quota (par IP, en plus des quotas OTP du doc 06) |
 |---|---|---|---|---|
 | `GET /api/health` | public | L0 | `no-store` | 30 req / 60 s |
-| `GET /api/auth/preselect` | public | L1 | `no-store` | 60 req / 60 s |
+| `GET /api/auth/preselect` | public | L1 | `no-store` | 120 req / 60 s (limiteur `READ_LIMITER` partagé avec `GET /api/me`) |
 | `POST /api/auth/otp/start` | public (+ Turnstile) | L1 | `no-store` | 20 req / 60 s |
 | `POST /api/auth/otp/verify` | public | L1 | `no-store` | 20 req / 60 s |
 | `GET /api/me` | session (tout statut sauf `SUSPENDED`) | L1 | `no-store` | 120 req / 60 s |
@@ -88,7 +88,7 @@ Requête : `{ "firstName": "Awa", "lastName": "Traoré" }` (règles du doc 06 §
 Corps vide. `204` + `Set-Cookie` d'effacement. Idempotent : sans session valide, répond quand même `204` (efface le cookie).
 
 ### `GET /api/_dev/last-otp?phone=%2B22670123456` (local seulement)
-`200 { "challengeId": "b7e0…", "code": "482913", "phone": "+22670123456" }` · `404 not_found` si aucun SMS fictif pour ce numéro, **et toujours `404` hors `APP_ENV=local`** (test automatisé).
+`200 { "challengeId": "b7e0…", "code": "482913", "phone": "+22670123456" }` · (local aussi : `POST /api/_dev/otp-reset` et `POST /api/_dev/auth-reset`, `204`, pour l'E2E) · `404 not_found` si aucun SMS fictif pour ce numéro, **et toujours `404` hors `APP_ENV=local`** (test automatisé).
 
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 

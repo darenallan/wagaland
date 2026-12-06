@@ -6,8 +6,8 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lot terminé : L0** (squelette, outillage, santé) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10. **Lot en cours : L1** (inscription OTP) : docs 04, 05, 06 et 13 **validés le 6/12/2026** ; implémentation en cours (vérifier les critères de sortie, puis mettre à jour ce fichier). Mettre à jour cette ligne à chaque fin de lot.
-- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Pas encore de table métier : la seule migration est technique (`pgcrypto`).
+- **Lots terminés : L0** (squelette, outillage, santé) et **L1** (inscription et connexion par OTP) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Prochain lot : L2** (catalogue des 5 jeux) : lire le doc 17, rédiger les docs manquants, les faire valider avant de coder. Mettre à jour cette ligne à chaque fin de lot.
+- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers). Écrans : `/connexion`, `/bienvenue`, `/`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
 
 ## Documents à lire
 
@@ -52,7 +52,7 @@ docker compose up -d db          # PostgreSQL 17 (bases vinbet + vinbet_test). S
 npm ci && npm run db:migrate
 npm run dev                      # web (5173) + api (8787) [+ fake-saspay (8788) dès L4]
 npm test                         # migre vinbet_test puis lance les tests de chaque workspace (vraie base)
-npm run test:e2e                 # build du web + Playwright contre `wrangler dev` (PW_CHROMIUM_PATH = Chromium préinstallé)
+npm run test:e2e                 # crée apps/api/.dev.vars (secrets factices), migre, build du web (Turnstile factice), Playwright contre `wrangler dev` (PW_CHROMIUM_PATH = Chromium préinstallé)
 npm run lint && npm run typecheck && npm run build
 npm run db:migrate | db:rollback | db:new <nom> | db:seed | db:reset   # dbmate ; reset/seed refusés hors base locale
 cd apps/payout-relay && go vet ./... && go test -race ./...             # + staticcheck (voir CI)
@@ -65,6 +65,14 @@ cd apps/payout-relay && go vet ./... && go test -race ./...             # + stat
 - `apps/web/static/{themes,icons,favicon.ico}` et `src/lib/assets/` sont **générés** depuis `themes/` et `brand/logo/dist/` (`npm run sync:brand -w @vinbet/web`) et ignorés par Git : ne jamais les éditer.
 - Le Worker passe en premier sur toutes les pages HTML (attribution du thème A/B, DF-34) : voir `run_worker_first` dans `wrangler.jsonc`.
 - `tools/scripts/pg-local.sh` : PostgreSQL local sans Docker (sessions cloud), écoute `127.0.0.1` seulement.
+
+### Particularités de l'authentification (constatées en L1)
+
+- **Délais OTP progressifs** (60 s, 2 min, 5 min, 15 min, 1 h par numéro sur 24 h ; 10 envois libres/h puis mêmes paliers par IP hachée) **à la place de tout plafond** de SMS : risque de *SMS pumping* à surveiller (log `otp.volume`, alerte I-07). Deux connexions rapprochées du même numéro sont donc refusées : en test/E2E, vider les défis (`POST /api/_dev/otp-reset`, `auth-reset`) ou vieillir les lignes en SQL.
+- **Fournisseurs factices** (`SMS_PROVIDER=fake`, `TURNSTILE_PROVIDER=fake`) acceptés **uniquement** en `APP_ENV=local` (sinon la requête échoue en 500). `.dev.vars` doit contenir `OTP_PEPPER` (exemple factice dans `.dev.vars.example`). Le vrai fournisseur SMS reste à écrire (I-08).
+- **Tests d'API** : `testEnv()` désactive les limiteurs de débit (leurs compteurs sont partagés entre tests) ; les fichiers de test s'exécutent en série (`fileParallelism: false`) sur la même base ; `audit_log` n'est jamais vidé (trigger).
+- Routes métier futures : `withDb` → `requireSession` → `requireActive` (un `PENDING_PROFILE` y reçoit `profile_incomplete`). Seules `me` et `logout` n'exigent pas `requireActive`.
+- Web : état de session en mémoire (`stores/session.svelte.ts`), garde de navigation dans `+layout.svelte` (`lib/auth/guard.ts`) ; CSP étendue à `https://challenges.cloudflare.com` (script, frame, connect).
 
 ## Règles non négociables
 

@@ -38,7 +38,7 @@ Navigation : sans session → `/connexion` ; `PENDING_PROFILE` → `/bienvenue` 
 1. Valider le corps (Valibot) puis le numéro avec `phone.ts` (doc 03 § 2) → `country_not_supported` / `phone_invalid` / `phone_not_mobile`. **Aucun SMS, aucune écriture** si l'une de ces erreurs survient.
 2. Vérifier Turnstile (§ 4) → `turnstile_failed`.
 3. Calculer les délais progressifs de § 2 par comptage sur `otp_challenges` (`phone_e164`, `ip_hash`, `created_at`) : attente numéro non écoulée → `otp_resend_too_soon` ; attente IP non écoulée ou numéro bloqué (3 verrouillages en 1 h) → `otp_rate_limited`. Les défis `SUPERSEDED`, `EXPIRED` et `LOCKED` comptent dans `n` (un envoi raté consomme son rang).
-4. Dans **une transaction** : passer les défis `PENDING` du même numéro à `SUPERSEDED` ; insérer le nouveau défi (`id` UUID, `code_hash`, `expires_at`, `resend_available_at = now()+60 s`).
+4. Dans **une transaction** : passer les défis `PENDING` du même numéro à `SUPERSEDED` ; insérer le nouveau défi (`id` UUID, `code_hash`, `expires_at`, `resend_available_at = now() + D[min(n+1,5)]` : le délai du PROCHAIN renvoi, `n` = défis déjà créés sur 24 h). Un verrou consultatif PostgreSQL par numéro sérialise les demandes concurrentes.
 5. Envoyer le SMS via `SmsProvider`. Si l'envoi échoue : le défi passe à `EXPIRED`, réponse `sms_unavailable` (503), **le rang d'envoi consommé n'est pas rendu** (anti-abus).
 6. Répondre **identiquement que le compte existe ou non** (pas d'énumération de comptes).
 
@@ -77,9 +77,16 @@ interface SmsProvider {
   send(message: { to: string /* E.164 */; text: string; reference: string /* challengeId */ }): Promise<{ providerMessageId: string }>;
 }
 ```
-- Texte : `Code VinBet : 482913. Valable 5 min. Ne le partagez avec personne.` (clé `fr.ts`).
+- Texte : `Code VinBet : 482913. Valable 5 min. Ne le partagez avec personne.` (`apps/api/src/modules/auth/sms-text.ts` : l'API n'importe pas le `fr.ts` du front ; ce n'est pas un texte d'interface).
 - `providers/sms/fake.ts` : n'existe **qu'en `APP_ENV=local`** et en test ; journalise `otp.fake_sms` (le code figure dans ce log **local uniquement**, exception documentée à doc 02 § 6) et le garde dans une mémoire tampon (50 derniers) lue par `GET /api/_dev/last-otp?phone=` (doc 05). `SMS_PROVIDER=fake` hors `local` → erreur de configuration au démarrage de la requête (test).
 - Implémentation réelle : à écrire quand le fournisseur est choisi (**I-08**, `SMS_PROVIDER_API_KEY`). Le L1 est complet **en local** sans elle.
+
+## 5 bis. Mise en œuvre réelle (L1, 6/12/2026)
+
+- Routes de test local en plus de `last-otp` : `POST /api/_dev/otp-reset` (vide `otp_challenges`) et `POST /api/_dev/auth-reset` (vide comptes, sessions, défis ; l'audit, en ajout seul, est conservé). Utilisées par l'E2E car les délais progressifs interdisent sinon deux connexions rapprochées du même numéro.
+- Le jeton Turnstile du front : `VITE_TURNSTILE_MODE` (`fake` | `cloudflare`, défaut `fake` en `vite dev`, `cloudflare` au build ; le build E2E force `fake`) et `PUBLIC_TURNSTILE_SITE_KEY` (vide = clé de test Cloudflare ; vraie clé = I-09 `<a-completer>`).
+- À la vérification réussie, la session présentée par le navigateur (cookie) est révoquée avec `revoked_reason='rotated'`.
+- Un compte `SUSPENDED` consomme le code (défi `VERIFIED`), n'obtient aucune session et écrit `auth.login_refused` dans l'audit.
 
 ## 6 bis. Step-up OTP (spécifié ici, livré en L5)
 
@@ -102,7 +109,7 @@ interface SmsProvider {
 5. **Étant donné** un code expiré (+5 min 1 s), **alors** `otp_expired`. **Étant donné** un code déjà utilisé, **alors** `otp_invalid`.
 6. **Étant donné** un numéro déjà servi une fois, **quand** un renvoi a lieu avant 60 s, **alors** `otp_resend_too_soon` avec `retryAfterSeconds` ≤ 60 ; à 60 s, nouveau défi (l'ancien code devient invalide).
 7. **Étant donné** des envois successifs pour un même numéro, **alors** les attentes imposées sont 60 s, 2 min, 5 min, 15 min, puis 1 h (et 1 h ensuite) ; les 24 h écoulées, le compteur retombe à 0.
-7 bis. **Étant donné** 10 envois en 1 h depuis une IP (numéros différents), **alors** le 11ᵉ passe, le 12ᵉ exige 1 min, le suivant 2 min, etc. ; une autre IP n'est pas affectée.
+7 bis. **Étant donné** 10 envois en 1 h depuis une IP (numéros différents), **alors** le 11ᵉ exige 1 min d'attente depuis le dernier envoi de l'IP, le suivant 2 min, puis 5 min, 15 min, 1 h ; une autre IP n'est pas affectée. *(Précision du 6/12/2026 : « 10 envois sans délai » = les 10 premiers ; la formule `D[min(m−10,4)]` du § 2 est l'algorithme de référence.)*
 8. **Étant donné** un nouveau numéro, **quand** verify OK, **alors** compte `PENDING_PROFILE`, cookie posé (`HttpOnly`, `SameSite=Lax`, et `__Host-`/`Secure` hors local) ; **le même numéro** ensuite → même `user.id`, aucun doublon.
 9. **Étant donné** deux `verify` concurrents du même nouveau numéro, **alors** un seul `users` créé.
 10. **Étant donné** un `PENDING_PROFILE`, **quand** il appelle toute route hors `me`/`logout`, **alors** `profile_incomplete`.

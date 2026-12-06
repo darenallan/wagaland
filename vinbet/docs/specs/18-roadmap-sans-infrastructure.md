@@ -23,7 +23,7 @@ Tout tourne **en local**, sans aucun compte (doc 14 § 1 et § 10) :
 | Lot | Faisable maintenant | Ce qui reste bloqué |
 |---|---|---|
 | **L0** Squelette, CI, santé | ✅ Tout. Le doc 14 prévoit qu'L0 se termine « en local + CI » | Déploiement staging (domaine, compte Cloudflare) |
-| **L1** Inscription OTP | ✅ Tout : écrans, API, sessions, quotas, E2E | Vrais SMS, vraies clés Turnstile |
+| **L1** Inscription OTP | ✅ Tout : écrans, API, sessions, délais progressifs, E2E (fait le 6/12/2026) | Vrais SMS, vraies clés Turnstile |
 | **L2** Catalogue des 5 jeux | ✅ Tout | — |
 | **L3** Grand livre et portefeuille | ✅ Tout, y compris les tests de concurrence et d'invariants | — |
 | **L4** Dépôts SasPay | 🟡 Tout le code, testé contre le faux SasPay | Critère « scénarios sandbox » (clés sandbox, I-10) |
@@ -69,7 +69,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | Lot | État |
 |---|---|
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
-| L1 | docs validés le 6/12/2026 — **en cours** |
+| L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
 | L2 | à faire |
 | L3 | à faire |
 | L4 | à faire |

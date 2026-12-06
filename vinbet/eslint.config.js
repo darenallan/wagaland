@@ -65,6 +65,11 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser } },
   },
   {
+    // Code exécuté dans le navigateur (SPA).
+    files: ['apps/web/src/**/*.{ts,svelte}'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Scripts Node (JS pur, sans projet TS) : pas de règles typées ; console et globals Node autorisés.
     files: ['**/*.js', '**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],

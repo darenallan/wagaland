@@ -19,7 +19,7 @@
     "format": "prettier --write . && (cd apps/payout-relay && gofmt -w .)",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node tools/scripts/test.mjs",
-    "test:e2e": "npm run build -w @vinbet/web && npm run test:e2e -w @vinbet/web",
+    "test:e2e": "node tools/scripts/e2e.mjs",
     "db:migrate": "node tools/scripts/db.mjs up",
     "db:rollback": "node tools/scripts/db.mjs rollback",
     "db:new": "node tools/scripts/db.mjs new",

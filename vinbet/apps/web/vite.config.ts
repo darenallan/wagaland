@@ -3,6 +3,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // `PUBLIC_*` (clé de site Turnstile, doc 14 § 3) en plus du préfixe Vite par défaut.
+  envPrefix: ['VITE_', 'PUBLIC_'],
   plugins: [
     // SvelteKit 3 : la configuration passe par le plugin Vite (plus de svelte.config.js).
     // SPA statique (DF-12) : aucune page prérendue, `index.html` sert de repli pour toutes les routes.
@@ -14,14 +16,16 @@ export default defineConfig({
         mode: 'hash',
         directives: {
           'default-src': ['none'],
-          'script-src': ['self'],
+          // Turnstile (L1) : seul domaine ajouté, globalement (une CSP par page est impossible en SPA statique).
+          'script-src': ['self', 'https://challenges.cloudflare.com'],
+          'frame-src': ['https://challenges.cloudflare.com'],
           'style-src': ['self'],
           // L'annonceur de routes de SvelteKit (accessibilité) pose un attribut `style` : dérogation limitée
           // aux ATTRIBUTS (les balises <style> restent restreintes à 'self').
           'style-src-attr': ['unsafe-inline'],
           'img-src': ['self', 'data:'],
           'font-src': ['self'],
-          'connect-src': ['self'],
+          'connect-src': ['self', 'https://challenges.cloudflare.com'],
           'manifest-src': ['self'],
           'worker-src': ['self'],
           'base-uri': ['self'],

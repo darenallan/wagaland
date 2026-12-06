@@ -1,27 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('page d’accueil (L0)', () => {
-  test('affiche la marque, sans erreur de console ni violation CSP', async ({ page }) => {
-    const problems: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
-    });
-    page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
-
-    await page.goto('/');
-    await expect(page).toHaveTitle('VinBet');
-    await expect(page.getByRole('heading', { name: 'VinBet', includeHidden: true })).toBeAttached();
-    await expect(page.getByText('La plateforme arrive bientôt.')).toBeVisible();
-    await expect(page.locator('svg[aria-label="VinBet"]')).toBeVisible();
-
-    expect(problems).toEqual([]);
-  });
-
+// Depuis L1, la racine exige une session : l'accueil connecté est couvert par auth.spec.ts.
+test.describe('thèmes A/B (L0, DF-34)', () => {
   test('le thème est attribué par le Worker, stable au rechargement, avec les couleurs de la marque', async ({
     page,
     context,
   }) => {
-    await page.goto('/');
+    await page.goto('/connexion');
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-theme-server', '');
     const theme = await html.getAttribute('data-theme');
@@ -38,7 +23,7 @@ test.describe('page d’accueil (L0)', () => {
   });
 
   test('?vb_theme= force un thème pour la QA', async ({ page }) => {
-    await page.goto('/?vb_theme=indigo');
+    await page.goto('/connexion?vb_theme=indigo');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'indigo');
   });
 });

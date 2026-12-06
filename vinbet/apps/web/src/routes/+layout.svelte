@@ -1,25 +1,38 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { setUnauthenticatedHandler } from '#lib/api/client.ts';
+  import { redirectTarget } from '#lib/auth/guard.ts';
+  import { session } from '#lib/stores/session.svelte.ts';
   import { onMount, type Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();
 
-  // Un 401 renvoie vers l'écran de connexion (livré en L1), sauf si l'on y est déjà.
+  // Un 401 en cours de navigation = session perdue : le garde ci-dessous renvoie vers /connexion.
   onMount(() => {
     setUnauthenticatedHandler(() => {
-      if (page.url.pathname === '/connexion') return;
-      // La route /connexion est livrée en L1 : resolve() ne peut pas encore la typer.
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto('/connexion');
+      session.clear();
     });
-    return () => setUnauthenticatedHandler(null);
+    void session.load();
+    return () => {
+      setUnauthenticatedHandler(null);
+    };
   });
+
+  // Règles de navigation (doc 06 § 1).
+  const target = $derived(redirectTarget(session.guard, page.url.pathname));
+  $effect(() => {
+    if (target) void goto(resolve(target));
+  });
+  // Aucune page protégée n'est montrée tant que la session n'est pas connue ou qu'une redirection est due.
+  const ready = $derived(session.status !== 'loading' && target === null);
 </script>
 
 <div class="shell">
-  {@render children()}
+  {#if ready}
+    {@render children()}
+  {/if}
 </div>
 
 <style>
@@ -39,6 +52,14 @@
       Roboto,
       sans-serif;
     line-height: 1.5;
+  }
+  :global(.sr-only) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   .shell {
     min-height: 100dvh;

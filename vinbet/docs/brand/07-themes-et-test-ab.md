@@ -24,7 +24,7 @@ Sans consentement : thème actuel, **aucun cookie**, visiteur **hors expérience
 ## À faire avant la mise en production (non fait, hors de ce dépôt)
 1. **Mesure** : joindre `VB_AB.theme` et `VB_AB.experiment` à **tous** les événements, et n'analyser que les visiteurs où `VB_AB.inExperiment()` est vrai. Aucun outil de mesure n'est branché ici.
 2. **Attribution côté serveur** pour les comptes connectés (même thème sur tous leurs appareils). Une attribution cookie seule change de thème d'un appareil à l'autre.
-3. **Consentement** (décision du 6/12/2026 : **requis par défaut**, appliqué aussi côté serveur via le cookie `vb_consent`, cf. DF-34) : le stockage d'un identifiant d'expérience peut exiger un consentement selon votre pays (ePrivacy/RGPD). À valider avec votre conseil juridique ; le défaut est prudent.
+3. **Consentement** : le stockage d'un identifiant d'expérience peut exiger un consentement selon votre pays (ePrivacy/RGPD). À valider avec votre conseil juridique ; le défaut est prudent.
 4. **Taille et durée** : calculer la taille d'échantillon avant de lancer (elle dépend de votre trafic et de l'écart attendu) ; ne pas arrêter dès qu'un résultat paraît favorable ; couvrir au moins plusieurs cycles hebdomadaires.
 5. **Interrupteur d'arrêt** : possibilité de désactiver l'expérience et de forcer « encre » pour tous.
 

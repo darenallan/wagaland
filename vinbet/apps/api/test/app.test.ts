@@ -92,49 +92,30 @@ describe('routes /api/_dev/* (doc 14 § 9)', () => {
   }
 });
 
-describe('PWA : pages HTML et thème A/B (DF-34, consentement requis par défaut)', () => {
-  const html = { Accept: 'text/html' };
-
-  it('SANS consentement : thème encre, aucun cookie, pas d’attribut serveur', async () => {
-    const res = await call('/', { headers: html });
+describe('PWA : pages HTML et thème A/B (DF-34)', () => {
+  it('attribue un thème côté serveur et pose le cookie vb_theme', async () => {
+    const res = await call('/', { headers: { Accept: 'text/html' } });
     expect(res.status).toBe(200);
-    const body = await res.text();
-    expect(body).toContain('data-theme="encre"');
-    expect(body).not.toContain('data-theme-server');
-    expect(res.headers.get('Set-Cookie')).toBeNull();
+    const html = await res.text();
+    expect(html).toMatch(/<html[^>]*data-theme="(encre|indigo)"/);
+    expect(html).toContain('data-theme-server');
+    expect(res.headers.get('Set-Cookie')).toMatch(/^vb_theme=(encre|indigo);/);
     expect(res.headers.get('Vary')).toContain('Cookie');
     expect(res.headers.get('Cache-Control')).toBe('no-cache');
   });
 
-  it('SANS consentement : un ancien cookie vb_theme est supprimé et ignoré', async () => {
-    const res = await call('/', { headers: { ...html, Cookie: 'vb_theme=indigo' } });
-    expect(await res.text()).toContain('data-theme="encre"');
-    expect(res.headers.get('Set-Cookie')).toMatch(/^vb_theme=;.*Max-Age=0/);
-  });
-
-  it('AVEC consentement : attribue un thème côté serveur et pose vb_theme', async () => {
-    const res = await call('/', { headers: { ...html, Cookie: 'vb_consent=granted' } });
-    const body = await res.text();
-    expect(body).toMatch(/<html[^>]*data-theme="(encre|indigo)"/);
-    expect(body).toContain('data-theme-server');
-    expect(res.headers.get('Set-Cookie')).toMatch(/^vb_theme=(encre|indigo);/);
-  });
-
-  it('AVEC consentement : respecte le cookie existant et ne le repose pas', async () => {
+  it('respecte le cookie existant et ne le repose pas', async () => {
     const res = await call('/jeux/envol', {
-      headers: { ...html, Cookie: 'vb_consent=granted; vb_theme=indigo' },
+      headers: { Accept: 'text/html', Cookie: 'vb_theme=indigo' },
     });
     expect(await res.text()).toContain('data-theme="indigo"');
     expect(res.headers.get('Set-Cookie')).toBeNull();
   });
 
-  it('interrupteur THEME_AB=off : thème encre, même avec consentement', async () => {
-    const res = await call(
-      '/',
-      { headers: { Cookie: 'vb_consent=granted; vb_theme=indigo' } },
-      { THEME_AB: 'off' },
-    );
+  it('interrupteur THEME_AB=off : thème encre, aucun cookie', async () => {
+    const res = await call('/', { headers: { Cookie: 'vb_theme=indigo' } }, { THEME_AB: 'off' });
     expect(await res.text()).toContain('data-theme="encre"');
+    expect(res.headers.get('Set-Cookie')).toBeNull();
   });
 
   it('pose frame-ancestors none sur les pages HTML', async () => {

@@ -8,8 +8,7 @@ import { resolveTheme } from '../../lib/theme.ts';
  * Sert la PWA (assets statiques) pour tout chemin hors `/api/*`.
  *
  * Pour les pages HTML : attribution du thème A/B côté serveur (DF-34) via l'attribut
- * `<html data-theme data-theme-server>` et le cookie `vb_theme`, UNIQUEMENT si le visiteur a donné son
- * consentement (cookie `vb_consent=granted`) ; ; `Vary: Cookie` ; pas de cache
+ * `<html data-theme data-theme-server>` et le cookie `vb_theme` ; `Vary: Cookie` ; pas de cache
  * partagé. Les autres fichiers (service worker, manifeste…) passent tels quels, avec les
  * en-têtes de sécurité de base.
  */
@@ -37,8 +36,7 @@ export async function serveApp(c: Context<HonoEnv>): Promise<Response> {
     .on('html', {
       element(el) {
         el.setAttribute('data-theme', decision.theme);
-        // Sans consentement, pas d'attribut serveur : le script client reste en « hors expérience ».
-        if (decision.inExperiment) el.setAttribute('data-theme-server', '');
+        el.setAttribute('data-theme-server', '');
       },
     })
     .transform(upstream);

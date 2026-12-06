@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_COOKIE, hasConsent, readCookie, resolveTheme } from './theme.ts';
+import { THEME_COOKIE, readCookie, resolveTheme } from './theme.ts';
 
 describe('readCookie', () => {
   it('lit un cookie parmi plusieurs', () => {
@@ -18,42 +18,16 @@ describe('readCookie', () => {
 });
 
 describe('resolveTheme', () => {
-  const consent = 'vb_consent=granted';
-  const base = { cookieHeader: consent, abEnabled: true, secure: true } as const;
-
-  it('hasConsent : uniquement la valeur « granted »', () => {
-    expect(hasConsent('vb_consent=granted')).toBe(true);
-    expect(hasConsent('vb_consent=denied')).toBe(false);
-    expect(hasConsent('vb_consent=1')).toBe(false);
-    expect(hasConsent(null)).toBe(false);
-  });
-
-  it('SANS consentement : thème de contrôle, aucun cookie, hors expérience', () => {
-    expect(resolveTheme({ ...base, cookieHeader: null })).toEqual({
-      theme: 'encre',
-      inExperiment: false,
-      setCookie: null,
-    });
-    expect(resolveTheme({ ...base, cookieHeader: 'a=1', random: () => 1 }).theme).toBe('encre');
-  });
-
-  it('SANS consentement : un ancien vb_theme est supprimé et ignoré (retrait du consentement)', () => {
-    const d = resolveTheme({ ...base, cookieHeader: `${THEME_COOKIE}=indigo` });
-    expect(d.theme).toBe('encre');
-    expect(d.inExperiment).toBe(false);
-    expect(d.setCookie).toContain('vb_theme=;');
-    expect(d.setCookie).toContain('Max-Age=0');
-  });
+  const base = { cookieHeader: null, abEnabled: true, secure: true } as const;
 
   it('conserve un cookie valide sans en poser un nouveau', () => {
-    expect(resolveTheme({ ...base, cookieHeader: `${consent}; ${THEME_COOKIE}=indigo` })).toEqual({
+    expect(resolveTheme({ ...base, cookieHeader: `${THEME_COOKIE}=indigo` })).toEqual({
       theme: 'indigo',
-      inExperiment: true,
       setCookie: null,
     });
   });
 
-  it('attribue au hasard 50/50 quand il y a consentement mais pas de cookie', () => {
+  it('attribue au hasard 50/50 quand il n’y a pas de cookie', () => {
     expect(resolveTheme({ ...base, random: () => 0 }).theme).toBe('encre');
     expect(resolveTheme({ ...base, random: () => 1 }).theme).toBe('indigo');
   });
@@ -81,22 +55,15 @@ describe('resolveTheme', () => {
   });
 
   it('rejette un cookie invalide et réattribue', () => {
-    const d = resolveTheme({
-      ...base,
-      cookieHeader: `${consent}; vb_theme=pirate`,
-      random: () => 0,
-    });
+    const d = resolveTheme({ ...base, cookieHeader: 'vb_theme=pirate', random: () => 0 });
     expect(d.theme).toBe('encre');
     expect(d.setCookie).toContain('vb_theme=encre');
   });
 
-  it('interrupteur d’arrêt : thème de contrôle, même avec consentement et cookie indigo', () => {
-    const d = resolveTheme({
-      ...base,
-      abEnabled: false,
-      cookieHeader: `${consent}; vb_theme=indigo`,
+  it('interrupteur d’arrêt : thème de contrôle, aucun cookie, même si un cookie indigo existe', () => {
+    expect(resolveTheme({ ...base, abEnabled: false, cookieHeader: 'vb_theme=indigo' })).toEqual({
+      theme: 'encre',
+      setCookie: null,
     });
-    expect(d.theme).toBe('encre');
-    expect(d.inExperiment).toBe(false);
   });
 });

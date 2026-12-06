@@ -38,6 +38,12 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [x] (L1) Un utilisateur ne lit que **ses** ressources (le `user_id` vient de la session, jamais du corps ou de l'URL).
 - [ ] (L8) RBAC support / finance / admin derrière Cloudflare Access ; chaque action admin produit une ligne d'audit.
 
+### V4 bis — Intégrité des soldes (L3, ⏳ en attente de validation du doc 07)
+- [ ] (L3) Seul `postEntry()` écrit dans `ledger_*` (test de garde sur le code source) ; écritures et lignes en ajout seul, soldes modifiables **uniquement** par les lignes (triggers, y compris pour le propriétaire de la base).
+- [ ] (L3) `balance >= 0` imposé par contrainte sur les comptes joueurs ; Σ des lignes de chaque écriture = 0 vérifié au `COMMIT` ; 20 débits concurrents sur un solde insuffisant ne produisent aucun solde négatif ; une clé d'idempotence rejouée ne change aucun solde.
+- [ ] (L3) `GET /api/wallet*` : `no-store`, `user_id` pris dans la session uniquement (aucun identifiant de compte ou d'utilisateur accepté du client), aucune référence interne ni note d'ajustement dans les réponses.
+- [ ] (L3) `check:invariants` : script en lecture seule, sort en code 1 au premier écart, n'affiche aucune donnée personnelle ; exécuté chaque nuit dès L4 (doc 14 § 3).
+
 ### V5 — Validation des entrées
 - [x] (L0) Format d'erreur unique ; aucune erreur interne exposée (`internal_error` générique).
 - [x] (L1) Tout corps/paramètre passe par un schéma Valibot **strict** (`strictObject`), taille de corps ≤ 4 Ko sur l'auth ; Unicode normalisé NFC pour les noms.

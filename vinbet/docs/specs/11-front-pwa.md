@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (rédigé maintenant ; complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 ⏳ en attente de validation** (complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -9,7 +9,7 @@
 |---|---|---|---|
 | `/connexion` | Numéro → code OTP | anonyme | L1 |
 | `/bienvenue` | Prénom et nom | `PENDING_PROFILE` | L1 |
-| `/` | Accueil : en-tête (« Bonjour {prénom} », Se déconnecter) + **catalogue des jeux** | `ACTIVE` | L1, L2 |
+| `/` | Accueil : en-tête (« Bonjour {prénom} », lien **Portefeuille** dès L3, Se déconnecter) + **catalogue des jeux** | `ACTIVE` | L1, L2 |
 | `/jeux/[slug]` | Page d'un jeu | `ACTIVE` | L2 |
 | `/portefeuille` | Solde et historique | `ACTIVE` | L3 |
 | `/caisse/depot`, `/caisse/retrait` | Caisse (surface claire, DF-34) | `ACTIVE` | L4, L5 |
@@ -41,6 +41,18 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 ### Mémoire et cache côté client
 - Le catalogue est lu via le cache HTTP du navigateur (`Cache-Control: public, max-age=30` + `ETag`). Le client API accepte une option `cache` par appel : `default` **uniquement** pour `GET /api/games*`, `no-store` partout ailleurs (DF-32). Aucun stockage dans `localStorage`/`sessionStorage`.
 
+## 2 ter. Écran du lot L3 — ⏳ en attente de validation
+
+### Portefeuille `/portefeuille`
+- Données : `GET /api/wallet` et `GET /api/wallet/transactions` (doc 05 § 3 ter), chargées **en parallèle** à chaque visite. Aucun stockage : le solde vit uniquement dans l'état du composant (DF-32), il disparaît à la déconnexion et à la navigation. Client API en `no-store` (défaut).
+- **Bloc solde** (surface `--vb-surface`, bordure `--vb-border`, rayon 12) : libellé « Solde disponible » puis le montant en grand (`formatXof`, ex. `12 500 FCFA`). Si `onHold > 0` : ligne « En cours de retrait : 3 000 FCFA ». Bouton secondaire **« Actualiser »** (recharge solde et première page ; pas de rafraîchissement automatique en L3). Le bloc est une région `aria-live="polite"` : une mise à jour est annoncée.
+- **Historique** : liste `<ul>` du plus récent au plus ancien ; chaque ligne = libellé du type (ci-dessous), date et heure locales (`Intl`, `fr-FR`, ex. `06/12/2026 18:02`), montant **signé** (`+5 000 FCFA` / `−1 000 FCFA`, vrai signe moins U+2212 via `formatSignedXof`) et « Solde : 12 500 FCFA ». Le signe est dans le **texte** (jamais la couleur seule) ; la ligne a un libellé complet pour lecteur d'écran (« Dépôt, plus 5 000 FCFA, 06/12/2026 18:02, solde 12 500 FCFA »).
+- **Pagination** : bouton **« Voir plus »** sous la liste tant que `nextCursor` existe (pas de défilement infini) ; pendant le chargement, le bouton est désactivé et annonce « Chargement… ». Une erreur sur « Voir plus » s'affiche **sous la liste**, sans effacer ce qui est déjà chargé, avec « Réessayer ».
+- **Types** (`lib/i18n/fr.ts`, `portefeuille.kind.*`) : `deposit` « Dépôt » · `withdrawal_hold` « Retrait demandé » · `withdrawal_release` « Retrait remboursé » · `bet_stake` « Mise » · `bet_win` « Gain » · `bet_refund` « Mise remboursée » · `adjustment` « Ajustement » · tout autre → « Opération ».
+- **États** : chargement (squelette sans animation si `prefers-reduced-motion`) · **historique vide** « Aucune opération pour le moment. » (le solde, lui, s'affiche : `0 FCFA`) · **erreur** (message de l'API + « Réessayer », focus sur le message ; si seul l'historique échoue, le solde reste affiché) · **401** → retour à `/connexion` par la garde.
+- **Aucun bouton de dépôt ou de retrait en L3** (la caisse arrive en L4 et L5) : pas de lien mort. Un seul `h1` « Portefeuille » ; lien « ← Retour » vers `/`.
+- Accueil : un lien « Portefeuille » dans l'en-tête, **sans** solde (aucun appel supplémentaire sur l'accueil).
+
 ## 3. Composants (`apps/web/src/lib/components/`)
 
 | Composant | Rôle |
@@ -49,6 +61,8 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 | `GameThumb.svelte` | Vignette réelle ou provisoire |
 | `Badge.svelte` | Pastille « Bientôt » / « En maintenance » |
 | `StatePanel.svelte` | Chargement, vide, erreur (`role="status"` / `role="alert"`) |
+| `BalanceCard.svelte` *(L3)* | Bloc solde (props : `Wallet`) |
+| `TransactionList.svelte` *(L3)* | Liste d'opérations (props : `WalletTransaction[]`) |
 | `Turnstile.svelte`, `LegalNotice.svelte` | Déjà livrés (L1) |
 
 Les composants ne contiennent **aucun** texte en dur (tout vient de `lib/i18n/fr.ts`) ni couleur (variables `--vb-*` des deux thèmes).
@@ -99,6 +113,13 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 7. **Étant donné** chaque écran du lot, **alors** aucune violation CSP ni erreur de console ; navigation au clavier complète ; contrastes conformes dans les deux thèmes (vérification manuelle consignée + test E2E de focus).
 8. **Étant donné** le bundle de l'accueil, **alors** aucun code de moteur de jeu n'y est inclus (les moteurs sont des chunks séparés).
 
+9. *(L3)* **Étant donné** un utilisateur neuf, **quand** il ouvre `/portefeuille`, **alors** « 0 FCFA », « Aucune opération pour le moment. » et aucun bouton de caisse.
+10. *(L3)* **Étant donné** un dépôt de 5 000 et une mise de 1 000 postés en base, **alors** « Solde disponible 4 000 FCFA », deux lignes (`−1 000 FCFA` « Mise » en premier, `+5 000 FCFA` « Dépôt »), chacune avec sa date et « Solde : … ».
+11. *(L3)* **Étant donné** 25 opérations, **alors** 20 lignes puis « Voir plus » en ajoute 5 et le bouton disparaît ; une erreur réseau sur « Voir plus » garde les 20 lignes et propose « Réessayer ».
+12. *(L3)* **Étant donné** un retrait en cours de 3 000, **alors** la ligne « En cours de retrait : 3 000 FCFA » s'affiche ; à 0, elle disparaît.
+13. *(L3)* **Étant donné** la déconnexion, **alors** aucun solde ne reste dans `localStorage`, `sessionStorage` (hors clés SvelteKit) ni dans le cache HTTP (en-tête `no-store`, requête rejouée sans cache) ; test unitaire : `formatSignedXof(5000) = "+5 000 FCFA"`, `formatSignedXof(-1000) = "−1 000 FCFA"`, `formatSignedXof(0) = "0 FCFA"` (sans signe).
+14. *(L3)* **Étant donné** `/portefeuille` sans session, **alors** redirection vers `/connexion` ; `PENDING_PROFILE` → `/bienvenue` ; aucune erreur de console, navigation au clavier complète, contrastes conformes dans les deux thèmes.
+
 ## 10. Interdits
 
 - Aucun nom de jeu, texte d'interface ou couleur en dur dans les composants.
@@ -106,3 +127,4 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 - Aucune donnée personnelle ou financière dans un cache (HTTP ou Service Worker), hors catalogue public.
 - Aucune police ni script externe, sauf Turnstile (`challenges.cloudflare.com`, doc 13 § 1).
 - Aucun contenu juridique rédigé par Claude.
+- *(L3)* Aucun solde ni historique stocké hors de l'état du composant ; aucun calcul de solde côté client (on affiche `available`, `onHold` et `balanceAfter` tels que le serveur les renvoie) ; aucun montant formaté à la main (`formatXof` / `formatSignedXof`).

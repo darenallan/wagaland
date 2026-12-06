@@ -71,7 +71,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
 | L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
 | L2 | **terminé le 6/12/2026 — en local + CI** (docs 04, 05, 10, 11 validés le 6/12/2026) |
-| L3 | à faire |
+| L3 | **docs rédigés le 6/12/2026 (07, 04 § 2 ter, 05 § 3 ter, 11 § 2 ter, 13) — en attente de validation du porteur du projet** ; code non commencé |
 | L4 | à faire |
 | L5 | à faire |
 | L6 | à faire |

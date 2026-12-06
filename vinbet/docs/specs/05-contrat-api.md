@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — ⏳ en attente de validation).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -17,6 +17,8 @@
 | `POST /api/auth/logout` | session (tout statut) | L1 | `no-store` | 20 req / 60 s |
 | `GET /api/games` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/games/:slug` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/wallet` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/wallet/transactions` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/_dev/last-otp` | **`APP_ENV=local` seulement** | L1 | `no-store` | — |
 
 Les quotas « par IP » utilisent le binding Workers Rate Limiting (`AUTH_LIMITER`, clé = `CF-Connecting-IP`) ; dépassement → `429 rate_limited` + `Retry-After`. Ils s'ajoutent aux **délais progressifs** par numéro et par IP (compteurs en base, doc 06 § 2) ; il n'y a **aucun plafond par pays ni global**.
@@ -114,6 +116,32 @@ Seule dérogation à `no-store` (DF-32) : ces deux routes ne contiennent **aucun
 - `ETag` fort = SHA-256 (tronqué à 128 bits, base64url) du corps JSON, entre guillemets. `If-None-Match` correspondant → `304` sans corps, mêmes en-têtes de cache et de sécurité.
 - Les réponses d'erreur (404, 429, 5xx) restent en `no-store`.
 
+## 3 ter. Portefeuille (L3) — ⏳ en attente de validation
+
+Données **financières personnelles** : `Cache-Control: no-store` partout (DF-32), jamais de `Vary`-cache, jamais de `ETag`. Accès `withDb` → `requireSession` → `requireActive` (un `PENDING_PROFILE` reçoit `403 profile_incomplete`). Ces routes sont en **lecture seule** : le front ne peut créer ni modifier aucun montant (les écritures viennent des lots L4 à L6, côté serveur). Aucun paramètre ne désigne un compte ou un utilisateur : on ne lit que **le portefeuille de la session**.
+
+```jsonc
+// Wallet — montants en entiers XOF (DF-06)
+{ "currency": "XOF", "available": 12500, "onHold": 3000, "asOf": "2026-12-06T18:02:11.482Z" }
+
+// WalletTransaction — une écriture ayant modifié le solde DISPONIBLE (compte user_cash)
+{ "id": "…uuid de l'écriture…", "kind": "deposit", "amount": 5000, "balanceAfter": 12500,
+  "createdAt": "2026-12-06T18:02:11.482Z" }
+```
+- `available` = compte `user_cash` ; `onHold` = compte `user_withdraw_hold` (retraits en cours) ; les deux lus **dans la même requête SQL** (même instantané). `asOf` = heure du serveur.
+- `kind` ∈ `deposit | withdrawal_hold | withdrawal_release | bet_stake | bet_win | bet_refund | adjustment`. `withdrawal_settle` n'y figure **pas** (il ne modifie pas le disponible). Le front traite un `kind` inconnu comme « Opération ».
+- `amount` : entier **signé** ≠ 0 (variation du disponible) ; `balanceAfter` : disponible juste après cette écriture.
+- Aucune autre donnée (ni référence interne, ni note d'ajustement, ni identifiant de compte).
+
+### `GET /api/wallet`
+`200 Wallet` · `401 unauthenticated` · `403 profile_incomplete`.
+
+### `GET /api/wallet/transactions?limit=20&cursor=…`
+- `limit` : entier 1 à 50, défaut **20**. `cursor` : chaîne opaque renvoyée par la page précédente (≤ 64 caractères, `[A-Za-z0-9_-]`), absente pour la première page. Tout autre paramètre est ignoré.
+- `200 { "items": [WalletTransaction, …], "nextCursor": "…" | null }` — **du plus récent au plus ancien** (ordre du grand livre, `account_seq` décroissant, pas la date). `nextCursor = null` sur la dernière page.
+- Pagination **stable** : une écriture ajoutée entre deux pages ne décale pas les pages suivantes (le curseur désigne un rang, pas un décalage).
+- `400 validation_failed` (`limit` hors bornes ou non entier, `cursor` mal formé ou illisible) · `401` · `403 profile_incomplete`.
+
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 
 | Code | Statut | Message (français, affichable) |
@@ -131,6 +159,8 @@ Seule dérogation à `no-store` (DF-32) : ces deux routes ne contiennent **aucun
 | `profile_incomplete` | 403 | « Complétez votre profil pour continuer. » |
 | `profile_already_completed` | 409 | « Votre profil est déjà complété. » |
 | `account_suspended` | 403 | « Ce compte est suspendu. » |
+| `insufficient_funds` | 422 | « Solde insuffisant. » *(L3 ; levée par les routes d'argent des lots L4 à L6 quand `postEntry()` refuse un débit)* |
+| `idempotency_conflict` | 409 | « Cette opération a déjà été enregistrée avec d'autres paramètres. » *(L3 ; même clé d'idempotence, contenu différent)* |
 
 Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucun détail technique.
 
@@ -140,7 +170,7 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 2. **Étant donné** un `POST` sans `Origin` ou avec une autre origine, **alors** `403 origin_forbidden` (y compris `otp/start`).
 3. **Étant donné** un corps JSON invalide, trop gros (> 4 Ko) ou avec un champ inconnu, **alors** `400 validation_failed` sans détail technique.
 4. **Étant donné** un `code` de 5 chiffres, de 7 chiffres ou non numérique, **alors** `400 validation_failed` et **aucun compteur d'essais** n'est consommé.
-5. **Étant donné** un compte `PENDING_PROFILE`, **quand** `GET /api/me`, **alors** 200 ; toute route authentifiée hors `me`/`logout` (ex. future `/api/wallet`) → `403 profile_incomplete`.
+5. **Étant donné** un compte `PENDING_PROFILE`, **quand** `GET /api/me`, **alors** 200 ; toute route authentifiée hors `me`/`logout` (dès L3 `/api/wallet`) → `403 profile_incomplete`.
 6. **Étant donné** les 7 `exampleNational`, **quand** `otp/start`, **alors** 200 avec `phoneMasked` ne contenant jamais le numéro complet.
 7. **Étant donné** `GET /api/auth/preselect` avec `cf.country=FR`, **alors** `BF` ; avec `SN`, `SN`.
 8. **Étant donné** 21 appels en 60 s depuis la même IP sur `otp/start`, **alors** le 21ᵉ → `429 rate_limited`.
@@ -151,9 +181,20 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 13. *(L2)* **Étant donné** un `engine_type` inconnu, **alors** le jeu est listé normalement (200).
 14. *(L2)* **Étant donné** les réponses d'erreur du catalogue, **alors** `Cache-Control: no-store`.
 
+15. *(L3)* **Étant donné** un utilisateur `ACTIVE` neuf, **quand** `GET /api/wallet`, **alors** 200 `{ currency: "XOF", available: 0, onHold: 0, asOf }`, `Cache-Control: no-store`, `X-Request-Id`, aucun `ETag`.
+16. *(L3)* **Étant donné** un dépôt de 5 000 puis un blocage de retrait de 3 000 postés via `postEntry()`, **alors** `available = 2 000` et `onHold = 3 000` ; les deux montants sont des entiers.
+17. *(L3)* **Étant donné** pas de session, **alors** `401` ; **étant donné** un compte `PENDING_PROFILE`, **alors** `403 profile_incomplete` (les deux routes). Un paramètre `?userId=` ou `?accountId=` n'a **aucun effet** : la réponse reste celle de la session.
+18. *(L3)* **Étant donné** 25 écritures sur `user_cash`, **quand** `GET /api/wallet/transactions?limit=10` puis les pages suivantes, **alors** 10, 10 puis 5 éléments, du plus récent au plus ancien, sans doublon ni trou, `nextCursor = null` en dernier ; **si** une écriture est ajoutée entre la page 1 et la page 2, **alors** les pages 2 et 3 sont inchangées.
+19. *(L3)* **Étant donné** `limit=0`, `limit=51`, `limit=abc`, un `cursor` de 65 caractères ou contenant `;`, **alors** `400 validation_failed`.
+20. *(L3)* **Étant donné** deux utilisateurs avec des écritures, **alors** chacun ne voit que les siennes ; un curseur de l'un utilisé par l'autre ne révèle rien de plus que ses propres écritures.
+21. *(L3)* **Étant donné** un règlement de retrait (`withdrawal_settle`), **alors** il n'apparaît pas dans l'historique ; `balanceAfter` du premier élément = `available`.
+22. *(L3)* **Étant donné** chaque réponse du § 3 ter, **alors** elle satisfait les schémas partagés et ne contient que les champs documentés.
+23. *(L3)* **Étant donné** un `LedgerError('insufficient_funds')` levé dans une route, **alors** `422 insufficient_funds` ; `idempotency_conflict` → `409` ; `invalid_entry` → `500` générique sans détail.
+
 ## 6. Interdits
 
 - Ne jamais renvoyer le `code_hash`, l'`ip_hash`, le `token_hash` ni le jeton de session dans un corps JSON (le jeton ne passe que par `Set-Cookie`).
 - Ne jamais renvoyer le numéro d'un autre utilisateur ni une réponse différente selon l'existence d'un compte (`otp/start`).
 - Ne jamais mettre en cache une réponse de ce document, **sauf** `GET /api/games` et `GET /api/games/:slug` (§ 3 bis) et seulement quand elles réussissent.
 - Ne jamais accepter un champ non déclaré dans un schéma (`v.strictObject`).
+- *(L3)* Ne jamais accepter, dans une route de portefeuille, un identifiant d'utilisateur, de compte ou un montant venant du client pour **lire** un solde ; ne jamais renvoyer l'identifiant d'un compte du grand livre, les références internes (`ref_id`) ni la `note` d'un ajustement.

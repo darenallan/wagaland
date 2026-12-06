@@ -8,7 +8,9 @@ import { originCheck } from './lib/origin-check.ts';
 import { requestId } from './lib/request-id.ts';
 import { apiSecurityHeaders } from './lib/security-headers.ts';
 import { serveApp } from './modules/app-shell/serve.ts';
+import { authRoutes } from './modules/auth/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
+import { meRoutes } from './modules/me/routes.ts';
 
 /**
  * Construction de l'application Hono et middlewares globaux.
@@ -51,6 +53,8 @@ export function createApp(): Hono<HonoEnv> {
   });
 
   app.route('/api/health', healthRoutes);
+  app.route('/api/auth', authRoutes);
+  app.route('/api/me', meRoutes);
 
   // Tout autre chemin /api/* : 404 au format d'erreur unique.
   app.all('/api/*', () => {

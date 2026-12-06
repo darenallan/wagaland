@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import type { Env } from './env.ts';
 import { runHealthCron } from './jobs/health-cron.ts';
+import { runPurge } from './jobs/purge.ts';
 
 const app = createApp();
 
@@ -19,6 +20,9 @@ export default {
             ctx.waitUntil(p);
           }),
         );
+        break;
+      case '0 * * * *':
+        ctx.waitUntil(runPurge(env));
         break;
       default:
         break;

@@ -1,2 +1,4 @@
 # Secrets FACTICES pour le développement local. Copier vers .dev.vars (ignoré par Git).
 # Aucune valeur réelle ici ; chaque environnement a ses propres secrets (doc 14 § 4).
+# Poivre des codes OTP et des IP hachées : ≥ 32 caractères. Générer le vôtre : openssl rand -base64 48
+OTP_PEPPER=local-dev-pepper-not-a-secret-0123456789abcdef

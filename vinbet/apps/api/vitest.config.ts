@@ -12,11 +12,19 @@ export default defineConfig({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         hyperdrives: { HYPERDRIVE: TEST_DATABASE_URL },
-        bindings: { HEALTH_CACHE_TTL_MS: '0', LOG_LEVEL: 'error' },
+        bindings: {
+          HEALTH_CACHE_TTL_MS: '0',
+          LOG_LEVEL: 'error',
+          OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789abcdef',
+          SMS_PROVIDER: 'fake',
+          TURNSTILE_PROVIDER: 'fake',
+        },
       },
     }),
   ],
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    // Les tests d'intégration partagent une même base PostgreSQL : pas de parallélisme entre fichiers.
+    fileParallelism: false,
   },
 });

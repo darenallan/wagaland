@@ -38,10 +38,14 @@
   // Limitation de débit de /api/health (par IP) : protège la base d'un sondage abusif.
   "ratelimits": [
     { "name": "HEALTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    // L1 : routes d'authentification sensibles (otp/start, otp/verify, PATCH /me, logout), par IP.
+    { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    // L1 : lectures d'authentification (GET /me, preselect), par IP.
+    { "name": "READ_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
   ],
 
-  // L0 : contrôle de santé interne. Les autres crons arrivent avec leur lot (doc 14 § 3).
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // L0 : santé (5 min). L1 : purge des OTP et sessions expirés (horaire). Les autres crons arrivent avec leur lot.
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] },
 
   "vars": {
     "APP_ENV": "local",
@@ -49,6 +53,10 @@
     "LOG_LEVEL": "debug",
     "APP_VERSION": "dev",
     "THEME_AB": "on",
+    // `fake` n'est accepté QUE si APP_ENV=local (la requête échoue sinon). Le SMS réel arrive avec I-08.
+    "SMS_PROVIDER": "fake",
+    // `fake` n'est accepté QUE si APP_ENV=local ; en staging/production : "cloudflare" + TURNSTILE_SECRET_KEY.
+    "TURNSTILE_PROVIDER": "fake",
   },
 
   // Les blocs "env.staging" et "env.production" seront ajoutés avec les informations d'infrastructure

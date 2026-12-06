@@ -37,3 +37,9 @@ export async function closeSql(sql: Sql): Promise<void> {
     // La fermeture ne doit jamais faire échouer une requête.
   }
 }
+
+/** Transaction ouverte par `sql.begin(...)`. */
+export type Tx = Parameters<Parameters<Sql['begin']>[1]>[0];
+
+/** Connexion ou transaction : les helpers de requête acceptent les deux. */
+export type Queryable = Sql | Tx;

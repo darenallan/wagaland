@@ -1,0 +1,48 @@
+# DÉSACTIVÉ (doc 14 § 6) : voir vinbet-deploy-staging.yml. Production = déclenchement MANUEL uniquement,
+# avec un environnement GitHub « production » protégé (approbation requise).
+# Secrets à créer : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DATABASE_URL_MIGRATOR_PROD ; variable PROD_URL.
+name: vinbet-deploy-prod
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: vinbet
+
+jobs:
+  deploy:
+    if: false # <a-completer> : activer seulement quand l'infrastructure de production existe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: write # nécessaire uniquement pour pousser l'étiquette de version
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vinbet/.nvmrc
+          cache: npm
+          cache-dependency-path: vinbet/package-lock.json
+      - run: npm ci
+      - run: npm run build -w @vinbet/web
+      - name: Migrations (avant le déploiement du Worker)
+        run: npx dbmate --migrations-dir db/migrations --no-dump-schema up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATOR_PROD }}
+      - name: Déploiement du Worker
+        run: npx wrangler deploy --env production --var APP_VERSION:${{ github.sha }}
+        working-directory: vinbet/apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Test de fumée
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ vars.PROD_URL }}/api/health"
+      - name: Étiquette de version
+        run: git tag "release-${{ github.run_number }}" && git push origin "release-${{ github.run_number }}"

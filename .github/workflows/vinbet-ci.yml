@@ -1,0 +1,123 @@
+# CI VinBet (doc 14 § 6). Exception validée (DF-35) : seul emplacement lu par GitHub.
+# Filtre sur vinbet/** ; tout s'exécute dans vinbet/. Aucun secret requis : PostgreSQL tourne en service.
+name: vinbet-ci
+
+on:
+  push:
+    paths: ['vinbet/**', '.github/workflows/vinbet-ci.yml']
+  pull_request:
+    paths: ['vinbet/**', '.github/workflows/vinbet-ci.yml']
+
+# Moindre privilège : lecture seule du dépôt.
+permissions:
+  contents: read
+
+concurrency:
+  group: vinbet-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: vinbet
+
+env:
+  # Valeurs factices, propres au service PostgreSQL jetable de ce job.
+  DATABASE_URL: postgres://vinbet:vinbet@localhost:5432/vinbet?sslmode=disable
+  TEST_DATABASE_URL: postgres://vinbet:vinbet@localhost:5432/vinbet_test?sslmode=disable
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  node:
+    name: Lint, types, tests, build, migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vinbet
+          POSTGRES_PASSWORD: vinbet
+          POSTGRES_DB: vinbet
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vinbet -d vinbet"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vinbet/.nvmrc
+          cache: npm
+          cache-dependency-path: vinbet/package-lock.json
+      - run: npm ci
+      - name: Lint et formatage
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Base de test
+        run: PGPASSWORD=vinbet psql -h localhost -U vinbet -d vinbet -c 'CREATE DATABASE vinbet_test'
+      - name: Tests (PostgreSQL réel)
+        run: npm test
+      - name: Build (web puis Worker)
+        run: npm run build
+      - name: Migrations sur base vierge (up, rollback, up)
+        run: |
+          PGPASSWORD=vinbet psql -h localhost -U vinbet -d vinbet -c 'CREATE DATABASE vinbet_migrations'
+          export DATABASE_URL='postgres://vinbet:vinbet@localhost:5432/vinbet_migrations?sslmode=disable'
+          npm run db:migrate && npm run db:rollback && npm run db:migrate
+      - name: Audit des dépendances
+        run: npm audit --audit-level=high
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vinbet
+          POSTGRES_PASSWORD: vinbet
+          POSTGRES_DB: vinbet
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vinbet -d vinbet"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vinbet/.nvmrc
+          cache: npm
+          cache-dependency-path: vinbet/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: vinbet/apps/web
+      - run: npm run db:migrate
+      - run: npm run test:e2e
+
+  go:
+    name: Relais Go (vet, staticcheck, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vinbet/apps/payout-relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vinbet/apps/payout-relay/go.mod
+          cache-dependency-path: vinbet/apps/payout-relay/go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: staticcheck
+        run: go install honnef.co/go/tools/cmd/staticcheck@v0.8.2 && "$(go env GOPATH)/bin/staticcheck" ./...
+      - run: go test -race ./...

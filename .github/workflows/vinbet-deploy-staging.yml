@@ -1,0 +1,46 @@
+# DÉSACTIVÉ (doc 14 § 6) : les comptes Cloudflare et Supabase n'existent pas encore (doc 14 § 10).
+# Pour l'activer : (1) renseigner I-01 à I-06 dans le doc 14 § 10 ; (2) ajouter les secrets GitHub
+# CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DATABASE_URL_MIGRATOR_STAGING et la variable STAGING_URL ;
+# (3) compléter le bloc `env.staging` de apps/api/wrangler.jsonc ; (4) retirer `if: false` et ajouter le
+# déclencheur `push` sur la branche principale.
+name: vinbet-deploy-staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: vinbet
+
+jobs:
+  deploy:
+    if: false # <a-completer> : activer seulement quand l'infrastructure existe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vinbet/.nvmrc
+          cache: npm
+          cache-dependency-path: vinbet/package-lock.json
+      - run: npm ci
+      - run: npm run build -w @vinbet/web
+      - name: Migrations (avant le déploiement du Worker ; rétrocompatibles, doc 14 § 5)
+        run: npx dbmate --migrations-dir db/migrations --no-dump-schema up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATOR_STAGING }}
+      - name: Déploiement du Worker
+        run: npx wrangler deploy --env staging --var APP_VERSION:${{ github.sha }}
+        working-directory: vinbet/apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Test de fumée
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ vars.STAGING_URL }}/api/health"

@@ -6,8 +6,8 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lots terminés : L0** (squelette, outillage, santé) et **L1** (inscription et connexion par OTP) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Lot en cours : L2** (catalogue des 5 jeux) : docs 04 § 2 bis, 05 § 3 bis, 10 et 11 **rédigés, en attente de validation** — ne pas coder avant. Mettre à jour cette ligne à chaque fin de lot.
-- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers). Écrans : `/connexion`, `/bienvenue`, `/`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
+- **Lots terminés : L0** (squelette, outillage, santé), **L1** (inscription et connexion par OTP) et **L2** (catalogue des 5 jeux) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Prochain lot : L3** (grand livre et portefeuille) : lire le doc 17, rédiger les docs manquants (07 grand livre, compléments 04/05, 11), les faire valider avant de coder. Mettre à jour cette ligne à chaque fin de lot.
+- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers), `games` (5 jeux seedés par la migration). Écrans : `/connexion`, `/bienvenue`, `/` (catalogue), `/jeux/[slug]`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
 
 ## Documents à lire
 
@@ -24,7 +24,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ### Les autres docs se rédigent au fur et à mesure
 
-Existent : **01, 02, 03, 14, 17, 18**, et **04, 05, 06, 13** (validés le 6/12/2026 pour L1 ; 04, 05 et 13 seront complétés lot par lot), plus **10 (fiches courtes) et 11 (front)** rédigés pour L2, en attente de validation. Les autres (07 grand livre, 08 paiements, 09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
+Existent : **01, 02, 03, 14, 17, 18**, et **04, 05, 06, 13** (validés le 6/12/2026 pour L1 ; 04, 05 et 13 seront complétés lot par lot), plus **10 (fiches courtes) et 11 (front)** validés pour L2 (11 se complète lot par lot). Les autres (07 grand livre, 08 paiements, 09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
 
 Procédure au début de chaque lot :
 1. Lire dans le doc 17 la liste des docs requis du lot.
@@ -72,6 +72,11 @@ cd apps/payout-relay && go vet ./... && go test -race ./...             # + stat
 - **Fournisseurs factices** (`SMS_PROVIDER=fake`, `TURNSTILE_PROVIDER=fake`) acceptés **uniquement** en `APP_ENV=local` (sinon la requête échoue en 500). `.dev.vars` doit contenir `OTP_PEPPER` (exemple factice dans `.dev.vars.example`). Le vrai fournisseur SMS reste à écrire (I-08).
 - **Tests d'API** : `testEnv()` désactive les limiteurs de débit (leurs compteurs sont partagés entre tests) ; les fichiers de test s'exécutent en série (`fileParallelism: false`) sur la même base ; `audit_log` n'est jamais vidé (trigger).
 - Routes métier futures : `withDb` → `requireSession` → `requireActive` (un `PENDING_PROFILE` y reçoit `profile_incomplete`). Seules `me` et `logout` n'exigent pas `requireActive`.
+### Particularités du catalogue (constatées en L2)
+
+- Le catalogue est **en base** (`games`) : nom, ordre ou statut se changent par `UPDATE`, visibles en **≤ 30 s** (`Cache-Control: public, max-age=30` + ETag ; un rechargement de page ne revalide pas les sous-ressources). Seul `/api/games*` est cacheable côté client : `apiRequest` lève une `RangeError` pour toute autre route avec `cache: 'default'`.
+- Aucun nom de jeu dans le code du front (test `no-hardcoded-games.test.ts`). Moteurs : table `lib/engines/index.ts` **vide** jusqu'à L6/L7 ; un `engine_type` inconnu ou un jeu non `live` replie sur « Bientôt disponible ».
+- Tests d'API qui modifient `games` : snapshot avant, restauration après chaque test (`catalog.test.ts`). E2E : `catalogue.spec.ts` lit/modifie `games` avec `postgres` (via `DATABASE_URL`), se connecte **une seule fois** par fichier (le limiteur local `AUTH_LIMITER` autorise 20 req/min : ne pas multiplier les connexions) et vérifie les changements dans un contexte Playwright neuf (cache HTTP vide).
 - Web : état de session en mémoire (`stores/session.svelte.ts`), garde de navigation dans `+layout.svelte` (`lib/auth/guard.ts`) ; CSP étendue à `https://challenges.cloudflare.com` (script, frame, connect).
 
 ## Règles non négociables

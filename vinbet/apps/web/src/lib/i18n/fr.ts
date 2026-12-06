@@ -9,13 +9,41 @@ export const fr = {
   },
   home: {
     heading: 'Bienvenue sur VinBet',
-    soon: 'La plateforme arrive bientôt.',
     greeting: (firstName: string) => `Bonjour ${firstName}`,
     logout: 'Se déconnecter',
     loggingOut: 'Déconnexion…',
   },
   common: {
     loading: 'Chargement…',
+    retry: 'Réessayer',
+  },
+  catalogue: {
+    heading: 'Jeux',
+    loading: 'Chargement des jeux…',
+    empty: 'Aucun jeu pour le moment.',
+    play: 'Jouer',
+    status: {
+      coming_soon: 'Bientôt',
+      maintenance: 'En maintenance',
+    },
+  },
+  jeu: {
+    back: '← Tous les jeux',
+    loading: 'Chargement du jeu…',
+    comingSoon: 'Bientôt disponible',
+    comingSoonText: 'Ce jeu arrive bientôt. Revenez nous voir !',
+    maintenance: 'En maintenance',
+    maintenanceText: 'Ce jeu est momentanément indisponible. Revenez bientôt.',
+    notFound: 'Jeu introuvable',
+    notFoundText: "Ce jeu n'existe pas ou n'est plus proposé.",
+    engineError: 'Impossible de charger ce jeu.',
+  },
+  errorPage: {
+    notFoundTitle: 'Page introuvable',
+    notFoundText: "Cette page n'existe pas.",
+    genericTitle: 'Une erreur est survenue',
+    genericText: 'Réessayez plus tard.',
+    home: "Retour à l'accueil",
   },
   connexion: {
     title: 'Connexion',

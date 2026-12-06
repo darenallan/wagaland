@@ -24,7 +24,7 @@ Tout tourne **en local**, sans aucun compte (doc 14 § 1 et § 10) :
 |---|---|---|
 | **L0** Squelette, CI, santé | ✅ Tout. Le doc 14 prévoit qu'L0 se termine « en local + CI » | Déploiement staging (domaine, compte Cloudflare) |
 | **L1** Inscription OTP | ✅ Tout : écrans, API, sessions, délais progressifs, E2E (fait le 6/12/2026) | Vrais SMS, vraies clés Turnstile |
-| **L2** Catalogue des 5 jeux | ✅ Tout | — |
+| **L2** Catalogue des 5 jeux | ✅ Tout (fait le 6/12/2026) | — |
 | **L3** Grand livre et portefeuille | ✅ Tout, y compris les tests de concurrence et d'invariants | — |
 | **L4** Dépôts SasPay | 🟡 Tout le code, testé contre le faux SasPay | Critère « scénarios sandbox » (clés sandbox, I-10) |
 | **L5** Retraits + relais Go | 🟡 Relais Go complet, tests, unité systemd, écrans | VPS, IP déclarée chez SasPay, test sandbox, scan de ports |
@@ -70,7 +70,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 |---|---|
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
 | L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
-| L2 | docs 04, 05, 10, 11 rédigés le 6/12/2026 — **en attente de validation** avant de coder |
+| L2 | **terminé le 6/12/2026 — en local + CI** (docs 04, 05, 10, 11 validés le 6/12/2026) |
 | L3 | à faire |
 | L4 | à faire |
 | L5 | à faire |

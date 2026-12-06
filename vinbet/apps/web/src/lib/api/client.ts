@@ -41,6 +41,20 @@ export interface RequestOptions {
   readonly signal?: AbortSignal;
   /** À `true`, un 401 ne déclenche pas la redirection (ex. `GET /api/me` au démarrage). */
   readonly skipAuthRedirect?: boolean;
+  /**
+   * Mode de cache du navigateur. `no-store` par défaut (DF-32). Autre valeur acceptée UNIQUEMENT
+   * pour le catalogue public (`/api/games…`), qui ne contient aucune donnée personnelle.
+   */
+  readonly cache?: 'default' | 'no-store';
+}
+
+const CACHEABLE_PREFIX = '/api/games';
+
+function isCatalogPath(path: string): boolean {
+  return (
+    path === CACHEABLE_PREFIX ||
+    (path.startsWith(`${CACHEABLE_PREFIX}/`) && !path.includes('..') && !path.includes('?'))
+  );
 }
 
 function parseErrorBody(payload: unknown): ApiErrorBody['error'] | null {
@@ -64,6 +78,10 @@ export async function apiRequest<T>(
   fetchImpl: typeof fetch = fetch,
 ): Promise<T> {
   if (!path.startsWith('/api/')) throw new RangeError('Le chemin doit commencer par /api/');
+  const cache = options.cache ?? 'no-store';
+  if (cache !== 'no-store' && !isCatalogPath(path)) {
+    throw new RangeError('Seul le catalogue public (/api/games) peut être mis en cache');
+  }
 
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -75,7 +93,7 @@ export async function apiRequest<T>(
       method: options.method ?? 'GET',
       headers,
       credentials: 'same-origin',
-      cache: 'no-store',
+      cache,
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     });

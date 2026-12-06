@@ -27,7 +27,7 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
   - `live` → libellé « Jouer » (visible en permanence sur tactile).
   Survol et focus : bordure `--vb-text`. Un seul niveau d'élévation.
 - **Vignette** : `thumbnailPath` s'il existe (`<img loading="lazy" decoding="async" alt="">`, décorative car le nom est juste dessous) ; sinon **vignette provisoire générée** : bloc 4:3 en `--vb-border` avec l'initiale du nom en grand (`--vb-text`), `aria-hidden`.
-- États : **chargement** (5 cartes « squelette » sans animation si `prefers-reduced-motion`) · **vide** (« Aucun jeu pour le moment. ») · **erreur** (message de l'erreur + bouton « Réessayer », focus déplacé sur le message).
+- États : **chargement** (4 cartes « squelette » sans animation si `prefers-reduced-motion`) · **vide** (« Aucun jeu pour le moment. ») · **erreur** (message de l'erreur + bouton « Réessayer », focus déplacé sur le message).
 
 ### Page jeu `/jeux/[slug]`
 - Données : `GET /api/games/:slug`. Titre = nom du jeu ; fil de retour « ← Tous les jeux ».
@@ -91,7 +91,7 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 ## 9. Critères d'acceptation (→ tests)
 
 1. **Étant donné** un compte `ACTIVE` et la base seedée, **quand** il ouvre `/`, **alors** 5 cartes dans l'ordre de la base, chacune avec son nom, sa phrase et le badge « Bientôt ».
-2. **Étant donné** un `UPDATE` du nom, de `sort_order` ou du `status` d'un jeu, **quand** la page est rechargée (≤ 30 s), **alors** le changement est visible **sans redéploiement** ; un jeu passé `hidden` disparaît.
+2. **Étant donné** un `UPDATE` du nom, de `sort_order` ou du `status` d'un jeu, **quand** la page est ouverte après expiration du cache (≤ 30 s, cache HTTP du navigateur : un simple rechargement ne revalide pas les sous-ressources), **alors** le changement est visible **sans redéploiement** ; un jeu passé `hidden` disparaît.
 3. **Étant donné** un jeu en `engine_type = 'bingo'` (inconnu), **alors** la carte s'affiche et `/jeux/<slug>` montre « Bientôt disponible », sans erreur de console.
 4. **Étant donné** `/jeux/inconnu`, **alors** « Jeu introuvable » avec retour au catalogue.
 5. **Étant donné** une API en erreur, **alors** message + « Réessayer » ; au clic, la requête est rejouée.

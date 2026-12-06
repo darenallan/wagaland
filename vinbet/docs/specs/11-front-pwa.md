@@ -1,0 +1,108 @@
+# 11 — Front PWA
+
+> **Statut :** ⏳ **en attente de validation du porteur du projet** · **Lot :** L2 (rédigé maintenant ; complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
+
+## 1. Routes et navigation
+
+| Route | Écran | Accès | Lot |
+|---|---|---|---|
+| `/connexion` | Numéro → code OTP | anonyme | L1 |
+| `/bienvenue` | Prénom et nom | `PENDING_PROFILE` | L1 |
+| `/` | Accueil : en-tête (« Bonjour {prénom} », Se déconnecter) + **catalogue des jeux** | `ACTIVE` | L1, L2 |
+| `/jeux/[slug]` | Page d'un jeu | `ACTIVE` | L2 |
+| `/portefeuille` | Solde et historique | `ACTIVE` | L3 |
+| `/caisse/depot`, `/caisse/retrait` | Caisse (surface claire, DF-34) | `ACTIVE` | L4, L5 |
+
+Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 § 1) : aucune page protégée n'est rendue tant que la session n'est pas connue. Une route inconnue affiche la page « introuvable » (`+error.svelte`) avec un lien vers `/`.
+
+## 2. Écrans du lot L2
+
+### Accueil `/` — catalogue
+- Données : `GET /api/games` (doc 05 § 3 bis). **Aucun nom de jeu dans le code** : tout vient de la base.
+- Grille de **cartes** : 2 colonnes (< 640 px), 3 (≥ 640 px), 4 (≥ 1024 px). L'ordre est celui de l'API.
+- **Carte de jeu** (brand 02) : lien `<a href="/jeux/{slug}">` couvrant toute la carte ; surface `--vb-surface`, bordure `--vb-border`, rayon 12 ; vignette **4:3** en haut ; nom puis phrase de présentation (`tagline`, 2 lignes max, coupée proprement) ; en bas, selon `status` :
+  - `coming_soon` → badge « Bientôt » (contour, fond transparent) ;
+  - `maintenance` → badge « En maintenance » ;
+  - `live` → libellé « Jouer » (visible en permanence sur tactile).
+  Survol et focus : bordure `--vb-text`. Un seul niveau d'élévation.
+- **Vignette** : `thumbnailPath` s'il existe (`<img loading="lazy" decoding="async" alt="">`, décorative car le nom est juste dessous) ; sinon **vignette provisoire générée** : bloc 4:3 en `--vb-border` avec l'initiale du nom en grand (`--vb-text`), `aria-hidden`.
+- États : **chargement** (5 cartes « squelette » sans animation si `prefers-reduced-motion`) · **vide** (« Aucun jeu pour le moment. ») · **erreur** (message de l'erreur + bouton « Réessayer », focus déplacé sur le message).
+
+### Page jeu `/jeux/[slug]`
+- Données : `GET /api/games/:slug`. Titre = nom du jeu ; fil de retour « ← Tous les jeux ».
+- **Résolution du contenu** (`lib/engines/index.ts`) : une table `engine_type → () => import(...)`. En L2 la table est **vide** (aucun moteur). Règles :
+  1. `status = live` **et** moteur connu → charger le moteur par `import()` dynamique (chargement paresseux, jamais dans le bundle d'accueil) ;
+  2. `status = live` **sans** moteur connu, ou `coming_soon` → bloc **« Bientôt disponible »** ;
+  3. `maintenance` → bloc **« En maintenance, revenez bientôt »** ;
+  4. 404 de l'API → page « Jeu introuvable » ; erreur réseau → message + « Réessayer ».
+- Un `engine_type` **inconnu ne casse jamais la page** (cas 2) ; un moteur dont l'`import()` échoue → message d'erreur générique avec « Réessayer » (pas de `console`).
+
+### Mémoire et cache côté client
+- Le catalogue est lu via le cache HTTP du navigateur (`Cache-Control: public, max-age=30` + `ETag`). Le client API accepte une option `cache` par appel : `default` **uniquement** pour `GET /api/games*`, `no-store` partout ailleurs (DF-32). Aucun stockage dans `localStorage`/`sessionStorage`.
+
+## 3. Composants (`apps/web/src/lib/components/`)
+
+| Composant | Rôle |
+|---|---|
+| `GameCard.svelte` | Carte du § 2 (props : un `Game`) |
+| `GameThumb.svelte` | Vignette réelle ou provisoire |
+| `Badge.svelte` | Pastille « Bientôt » / « En maintenance » |
+| `StatePanel.svelte` | Chargement, vide, erreur (`role="status"` / `role="alert"`) |
+| `Turnstile.svelte`, `LegalNotice.svelte` | Déjà livrés (L1) |
+
+Les composants ne contiennent **aucun** texte en dur (tout vient de `lib/i18n/fr.ts`) ni couleur (variables `--vb-*` des deux thèmes).
+
+## 4. Thèmes et surfaces
+
+- Deux thèmes, **encre** et **indigo**, répartis **50/50 pour tous** côté serveur (cookie `vb_theme`, DF-34) ; `?vb_theme=` force un thème pour la QA. Tokens dans `themes/` (synchronisés vers `static/themes/`).
+- **Surface claire** (`surface-light.css`) réservée à la caisse et au légal ; le catalogue est sur la surface sombre.
+- Les deux thèmes doivent satisfaire les contrastes du § 7 : tout écran est vérifié **dans les deux**.
+
+## 5. Manifeste et Service Worker (livrés en L9, règles fixées ici)
+
+| Route | Stratégie |
+|---|---|
+| `/_app/immutable/*`, `/icons/*`, `/themes/*` | CacheFirst (fichiers fingerprintés ou stables) |
+| Navigations HTML | NetworkFirst, repli sur la **page hors ligne** (statique, sans donnée) |
+| `GET /api/games`, `GET /api/games/:slug` | StaleWhileRevalidate, ancienneté max **60 s** |
+| **Tout autre `/api/*`** | **NetworkOnly** (DF-32) : jamais de cache |
+| Cookies et en-têtes `Set-Cookie` | jamais lus ni réécrits par le Service Worker |
+
+Test L9 : aucune réponse `/api/*` hors catalogue n'est présente dans les caches du Service Worker.
+
+## 6. Performance
+
+- **Budget** (doc 17, L9) : ≤ **150 Ko de JS gzip** au premier chargement ; LCP < 2,5 s en « Fast 3G ». Dès L2 : le moteur d'un jeu est **toujours** chargé en `import()` dynamique ; pas de bibliothèque de composants ; polices système (aucune police web) ; images lazy.
+- Mesure en CI à partir de L9 ; en L2, la taille du build est relevée dans le compte rendu de fin de lot.
+
+## 7. Accessibilité (WCAG 2.1 AA)
+
+- Contrastes : texte ≥ 4,5 : 1, composants et bords de champs ≥ 3 : 1, dans **les deux thèmes** (tokens validés par `docs/brand/`).
+- **Clavier** : tout est atteignable et actionnable ; ordre logique ; anneau de focus visible (`:focus-visible`, token `--vb-focus`) ; le focus est déplacé à chaque changement d'étape ou d'erreur.
+- **Cibles tactiles** ≥ 44 × 44 px (les boutons font 48 px) ; une carte entière est une cible.
+- Sémantique : un seul `h1` par écran ; la grille est une liste (`<ul>`) de cartes ; badges lisibles au lecteur d'écran (pas d'information portée par la couleur seule) ; `lang="fr"`.
+- `prefers-reduced-motion` : aucune animation non essentielle.
+
+## 8. Textes d'interface
+
+Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogue.*`, `jeu.*`…). Les messages d'erreur d'API viennent du catalogue d'erreurs (champ `message`). **Aucun texte juridique** : seulement l'emplacement `<LegalNotice />` (DF-04, doc 15).
+
+## 9. Critères d'acceptation (→ tests)
+
+1. **Étant donné** un compte `ACTIVE` et la base seedée, **quand** il ouvre `/`, **alors** 5 cartes dans l'ordre de la base, chacune avec son nom, sa phrase et le badge « Bientôt ».
+2. **Étant donné** un `UPDATE` du nom, de `sort_order` ou du `status` d'un jeu, **quand** la page est rechargée (≤ 30 s), **alors** le changement est visible **sans redéploiement** ; un jeu passé `hidden` disparaît.
+3. **Étant donné** un jeu en `engine_type = 'bingo'` (inconnu), **alors** la carte s'affiche et `/jeux/<slug>` montre « Bientôt disponible », sans erreur de console.
+4. **Étant donné** `/jeux/inconnu`, **alors** « Jeu introuvable » avec retour au catalogue.
+5. **Étant donné** une API en erreur, **alors** message + « Réessayer » ; au clic, la requête est rejouée.
+6. **Étant donné** le code source du front, **alors** aucun nom de jeu n'y figure (test : `Envol`, `Dés Duel`, `La Roue`, `Pile ou Face`, `Chasse au trésor` absents de `apps/web/src`, hors tests).
+7. **Étant donné** chaque écran du lot, **alors** aucune violation CSP ni erreur de console ; navigation au clavier complète ; contrastes conformes dans les deux thèmes (vérification manuelle consignée + test E2E de focus).
+8. **Étant donné** le bundle de l'accueil, **alors** aucun code de moteur de jeu n'y est inclus (les moteurs sont des chunks séparés).
+
+## 10. Interdits
+
+- Aucun nom de jeu, texte d'interface ou couleur en dur dans les composants.
+- Aucun appel réseau hors `lib/api/client.ts` ; aucun `localStorage`/`sessionStorage` pour des données utilisateur.
+- Aucune donnée personnelle ou financière dans un cache (HTTP ou Service Worker), hors catalogue public.
+- Aucune police ni script externe, sauf Turnstile (`challenges.cloudflare.com`, doc 13 § 1).
+- Aucun contenu juridique rédigé par Claude.

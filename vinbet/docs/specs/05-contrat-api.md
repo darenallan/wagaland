@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1.** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *en attente de validation*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -15,6 +15,8 @@
 | `GET /api/me` | session (tout statut sauf `SUSPENDED`) | L1 | `no-store` | 120 req / 60 s |
 | `PATCH /api/me` | session `PENDING_PROFILE` | L1 | `no-store` | 20 req / 60 s |
 | `POST /api/auth/logout` | session (tout statut) | L1 | `no-store` | 20 req / 60 s |
+| `GET /api/games` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/games/:slug` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/_dev/last-otp` | **`APP_ENV=local` seulement** | L1 | `no-store` | — |
 
 Les quotas « par IP » utilisent le binding Workers Rate Limiting (`AUTH_LIMITER`, clé = `CF-Connecting-IP`) ; dépassement → `429 rate_limited` + `Retry-After`. Ils s'ajoutent aux **délais progressifs** par numéro et par IP (compteurs en base, doc 06 § 2) ; il n'y a **aucun plafond par pays ni global**.
@@ -90,6 +92,28 @@ Corps vide. `204` + `Set-Cookie` d'effacement. Idempotent : sans session valide,
 ### `GET /api/_dev/last-otp?phone=%2B22670123456` (local seulement)
 `200 { "challengeId": "b7e0…", "code": "482913", "phone": "+22670123456" }` · (local aussi : `POST /api/_dev/otp-reset` et `POST /api/_dev/auth-reset`, `204`, pour l'E2E) · `404 not_found` si aucun SMS fictif pour ce numéro, **et toujours `404` hors `APP_ENV=local`** (test automatisé).
 
+## 3 bis. Catalogue (L2)
+
+Seule dérogation à `no-store` (DF-32) : ces deux routes ne contiennent **aucune donnée personnelle** et ne dépendent d'aucun cookie (aucun `Set-Cookie`, pas de `Vary: Cookie`).
+
+```jsonc
+// Game
+{ "id": "…uuid…", "slug": "envol", "name": "Envol", "tagline": "Une fusée décolle : …",
+  "engineType": "crash", "status": "coming_soon", "thumbnailPath": null }
+```
+`status` ∈ `coming_soon | live | maintenance` (un jeu `hidden` n'est jamais renvoyé). `engineType` : chaîne libre, le front ignore ce qu'il ne connaît pas. `thumbnailPath` : chemin local (`/…`) ou `null`.
+
+### `GET /api/games`
+`200 { "items": [Game, …], "nextCursor": null }` — jeux non `hidden`, triés par `sort_order` puis `name`. Pas de pagination (≤ 50 jeux) ; `nextCursor` reste `null` pour respecter la forme des listes.
+
+### `GET /api/games/:slug`
+`200 Game` · `404 not_found` si le slug est inconnu, mal formé ou `hidden` (même réponse dans les trois cas).
+
+### Cache
+- `Cache-Control: public, max-age=30` : un changement en base est visible partout en **30 s au plus** (pas de purge à gérer).
+- `ETag` fort = SHA-256 (tronqué à 128 bits, base64url) du corps JSON, entre guillemets. `If-None-Match` correspondant → `304` sans corps, mêmes en-têtes de cache et de sécurité.
+- Les réponses d'erreur (404, 429, 5xx) restent en `no-store`.
+
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 
 | Code | Statut | Message (français, affichable) |
@@ -121,10 +145,15 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 7. **Étant donné** `GET /api/auth/preselect` avec `cf.country=FR`, **alors** `BF` ; avec `SN`, `SN`.
 8. **Étant donné** 21 appels en 60 s depuis la même IP sur `otp/start`, **alors** le 21ᵉ → `429 rate_limited`.
 9. **Étant donné** chaque schéma de réponse du § 3, **alors** la réponse réelle le satisfait (test de contrat sur les schémas partagés).
+10. *(L2)* **Étant donné** la base seedée, **quand** `GET /api/games` sans session, **alors** 200, 5 jeux dans l'ordre `envol, des-duel, la-roue, pile-ou-face, chasse-au-tresor`, `Cache-Control: public, max-age=30`, un `ETag`, aucun `Set-Cookie`.
+11. *(L2)* **Étant donné** l'`ETag` reçu, **quand** `GET` avec `If-None-Match`, **alors** 304 sans corps ; après un `UPDATE` du nom d'un jeu, **alors** 200 avec un nouvel `ETag`.
+12. *(L2)* **Étant donné** un jeu `hidden`, **alors** absent de la liste et `GET /api/games/<slug>` → 404, identique à un slug inconnu ou `../x`.
+13. *(L2)* **Étant donné** un `engine_type` inconnu, **alors** le jeu est listé normalement (200).
+14. *(L2)* **Étant donné** les réponses d'erreur du catalogue, **alors** `Cache-Control: no-store`.
 
 ## 6. Interdits
 
 - Ne jamais renvoyer le `code_hash`, l'`ip_hash`, le `token_hash` ni le jeton de session dans un corps JSON (le jeton ne passe que par `Set-Cookie`).
 - Ne jamais renvoyer le numéro d'un autre utilisateur ni une réponse différente selon l'existence d'un compte (`otp/start`).
-- Ne jamais mettre en cache une réponse de ce document (aucune dérogation avant `GET /api/games`, L2).
+- Ne jamais mettre en cache une réponse de ce document, **sauf** `GET /api/games` et `GET /api/games/:slug` (§ 3 bis) et seulement quand elles réussissent.
 - Ne jamais accepter un champ non déclaré dans un schéma (`v.strictObject`).

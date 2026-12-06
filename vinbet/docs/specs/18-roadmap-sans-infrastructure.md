@@ -70,7 +70,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 |---|---|
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
 | L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
-| L2 | à faire |
+| L2 | docs 04, 05, 10, 11 rédigés le 6/12/2026 — **en attente de validation** avant de coder |
 | L3 | à faire |
 | L4 | à faire |
 | L5 | à faire |

@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables du lot L1** (auth, audit). Les tables des autres lots (`games` L2, `ledger_*` L3, `deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *complément L2 en attente de validation*). Les tables des autres lots (`games` L2, `ledger_*` L3, `deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -137,6 +137,58 @@ DROP TABLE users;
 DROP FUNCTION set_updated_at();
 ```
 
+## 2 bis. Migration `AAAAMMJJHHMMSS_games.sql` (L2)
+
+Le catalogue vit **en base** : changer un nom, un ordre ou un statut est un `UPDATE`, sans redéploiement. Les 5 jeux sont des **données de référence** insérées par la migration elle-même (la production en a besoin ; `db:seed` est réservé au local).
+
+```sql
+-- migrate:up
+CREATE TABLE games (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug           text NOT NULL,
+  name           text NOT NULL,
+  tagline        text NOT NULL,                 -- une phrase de présentation, sans promesse de gain
+  engine_type    text NOT NULL,                 -- 'crash' | 'dice' | 'wheel' | 'coinflip' | 'mines' (liste dans packages/shared ; PAS de CHECK : un type inconnu ne casse rien)
+  status         text NOT NULL DEFAULT 'coming_soon',
+  sort_order     integer NOT NULL DEFAULT 100,
+  thumbnail_path text,                          -- chemin local servi par la PWA (ex. '/games/envol.webp') ; NULL = vignette provisoire générée
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT games_slug_key UNIQUE (slug),
+  CONSTRAINT games_slug_format CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) BETWEEN 2 AND 40),
+  CONSTRAINT games_name_len CHECK (char_length(name) BETWEEN 1 AND 60),
+  CONSTRAINT games_tagline_len CHECK (char_length(tagline) BETWEEN 1 AND 140),
+  CONSTRAINT games_engine_format CHECK (engine_type ~ '^[a-z][a-z0-9_]{1,29}$'),
+  CONSTRAINT games_status_valid CHECK (status IN ('hidden','coming_soon','live','maintenance')),
+  CONSTRAINT games_thumbnail_format CHECK (thumbnail_path IS NULL OR (thumbnail_path ~ '^/[A-Za-z0-9._/-]{1,200}$' AND thumbnail_path !~ '\.\.' AND thumbnail_path !~ '^//'))
+);
+CREATE INDEX games_sort_idx ON games (sort_order, name);
+CREATE TRIGGER games_updated_at BEFORE UPDATE ON games FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+INSERT INTO games (slug, name, tagline, engine_type, sort_order) VALUES
+  ('envol',            'Envol',            'Une fusée décolle : encaissez avant qu''elle ne s''envole.', 'crash',    10),
+  ('des-duel',         'Dés Duel',         'Lancez vos dés face à ceux de la banque.',                    'dice',     20),
+  ('la-roue',          'La Roue',          'Faites tourner la roue et découvrez votre multiplicateur.',   'wheel',    30),
+  ('pile-ou-face',     'Pile ou Face',     'Choisissez un côté, la pièce décide.',                        'coinflip', 40),
+  ('chasse-au-tresor', 'Chasse au trésor', 'Révélez les cases, évitez les pièges, encaissez quand vous voulez.', 'mines', 50);
+
+-- migrate:down
+DROP TABLE games;
+```
+
+Tous les jeux démarrent en `coming_soon`. Les textes ci-dessus sont des **placeholders de marque** (DF-05) : le porteur du projet peut les changer par un simple `UPDATE`.
+
+### Statuts de `games.status`
+
+| Statut | Listé par `GET /api/games` | Page `/jeux/<slug>` |
+|---|---|---|
+| `hidden` | non (`GET /api/games/<slug>` → 404) | introuvable |
+| `coming_soon` | oui, badge « Bientôt » | « Bientôt disponible » |
+| `maintenance` | oui, badge « En maintenance » | « En maintenance » |
+| `live` | oui, bouton « Jouer » | le moteur du jeu s'il existe, sinon repli « Bientôt disponible » |
+
+Règles d'usage : aucune donnée personnelle dans `games` ; aucune suppression de ligne (on passe en `hidden`) ; `slug` jamais modifié après mise en ligne (il fait partie des URL).
+
 ## 3. Règles d'usage (applicatives)
 
 - **Création d'un compte** (doc 06 § 3) : `INSERT INTO users … ON CONFLICT (phone_e164) DO NOTHING`, puis `SELECT`. `users` et `auth_identities` sont créés dans la **même transaction** que la session et l'audit.
@@ -156,6 +208,10 @@ DROP FUNCTION set_updated_at();
 6. **Étant donné** un `UPDATE`, `DELETE` ou `TRUNCATE` sur `audit_log`, **alors** exception (y compris avec le rôle propriétaire).
 7. **Étant donné** un `token_hash` de longueur ≠ 32, ou un doublon, **alors** refusé.
 8. **Étant donné** un numéro non conforme (`06 12…`, sans `+`), **alors** `users_phone_format` le refuse.
+
+9. *(L2)* **Étant donné** `up`, `rollback`, `up`, **alors** la table `games` est recréée avec exactement 5 lignes, toutes `coming_soon`, dans l'ordre `envol, des-duel, la-roue, pile-ou-face, chasse-au-tresor`.
+10. *(L2)* **Étant donné** un `slug` en majuscules, avec espace, trop court ou en double, **alors** refusé. Un `status` hors liste est refusé ; un `thumbnail_path` externe (`https://…`, `//…`) ou contenant `..` est refusé.
+11. *(L2)* **Étant donné** un `engine_type` inconnu mais bien formé (`'bingo'`), **alors** accepté (la tolérance est voulue).
 
 ## 5. Interdits
 

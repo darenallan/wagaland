@@ -3,17 +3,17 @@
 ## 1. Tokens
 ```css
 :root{
-  --wb-ink:#0E1B2C;      /* structure 1 */
-  --wb-ivory:#F4EFE6;    /* structure 2 */
-  --wb-signal:#C8F53C;   /* accent unique : CTA */
-  --wb-raised:#16283D;   /* ton dérivé : cartes */
-  --wb-border:#2A4260;   /* ton dérivé : filets */
-  --wb-muted:#9AA7B8;    /* texte secondaire */
-  --wb-danger:#FF8A7A;   /* erreurs de formulaire */
-  --wb-radius:12px; --wb-radius-sm:8px;
-  --wb-space:4px;        /* multiples : 4 8 12 16 24 32 48 64 */
-  --wb-font-display:"Space Grotesk",system-ui,sans-serif;
-  --wb-font-body:"Inter",system-ui,sans-serif;
+  --vv-ink:#0E1B2C;      /* structure 1 */
+  --vv-ivory:#F4EFE6;    /* structure 2 */
+  --vv-signal:#C8F53C;   /* accent unique : CTA */
+  --vv-raised:#16283D;   /* ton dérivé : cartes */
+  --vv-border:#2A4260;   /* ton dérivé : filets */
+  --vv-muted:#9AA7B8;    /* texte secondaire */
+  --vv-danger:#FF8A7A;   /* erreurs de formulaire */
+  --vv-radius:12px; --vv-radius-sm:8px;
+  --vv-space:4px;        /* multiples : 4 8 12 16 24 32 48 64 */
+  --vv-font-display:"Space Grotesk",system-ui,sans-serif;
+  --vv-font-body:"Inter",system-ui,sans-serif;
 }
 ```
 
@@ -73,6 +73,6 @@ Erreur : texte `danger` + icône + message explicite (jamais la couleur seule).
 - Jeu responsable : outils accessibles en 2 clics maximum depuis toute page ; solde et durée de session visibles en jeu.
 
 ## 5. Hypothèses et limites
-- Pas de composants de jeu eux-mêmes (tables live, slots) : leur UI vient des éditeurs, à encadrer par un cadre sobre Winbet.
+- Pas de composants de jeu eux-mêmes (tables live, slots) : leur UI vient des éditeurs, à encadrer par un cadre sobre Vinvest.
 - Valeurs d'états (`#D6FA63`, `#B2DB2B`) choisies à l'œil et à valider en usage.
 - Mode clair défini pour caisse/promos ; le reste du site est pensé sombre d'abord.

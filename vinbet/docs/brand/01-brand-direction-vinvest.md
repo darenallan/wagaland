@@ -1,7 +1,7 @@
 # 01 — Direction artistique & univers de marque
 
 ## 1. Positionnement visuel
-**Winbet = le casino « salle de contrôle », pas la « machine à sous qui clignote ».**
+**Vinvest = le casino « salle de contrôle », pas la « machine à sous qui clignote ».**
 Une interface nocturne, calme et très lisible où une seule couleur vive dit « c'est ici qu'on agit ».
 Références d'ambiance : tableau de bord de fintech, éditorial sportif, salon feutré — pas néons ni pluie de pièces.
 
@@ -74,4 +74,5 @@ Ne jamais s'appuyer sur la couleur seule : toujours libellé + icône ou forme.
 - Les ratios sont calculés, pas testés sur écrans réels : à valider sur appareils (luminosité faible, daltonisme).
 - Le Citron peut paraître « tech » plutôt que « casino » : choix assumé pour se démarquer du rouge/or. À tester auprès de la cible.
 - Pas de photos ni d'illustrations de jeux définies à ce stade ; leur traitement (désaturé, teinté Encre) reste à spécifier.
+- Le nom contient « invest » : pas de vocabulaire de placement dans l'interface, et vérification juridique du nom à prévoir.
 - Aucune donnée chiffrée de marché n'a été utilisée.

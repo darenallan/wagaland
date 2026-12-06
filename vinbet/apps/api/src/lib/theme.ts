@@ -7,6 +7,8 @@ export const THEMES = ['encre', 'indigo'] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const THEME_COOKIE = 'vb_theme';
+/** Cookie de consentement (posé par le front après le choix du visiteur ; valeur `granted`). */
+export const CONSENT_COOKIE = 'vb_consent';
 export const THEME_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
 
 export function isTheme(value: unknown): value is Theme {
@@ -29,6 +31,10 @@ export function readCookie(header: string | null, name: string): string | null {
   return null;
 }
 
+export function hasConsent(header: string | null): boolean {
+  return readCookie(header, CONSENT_COOKIE) === 'granted';
+}
+
 /** Bit aléatoire uniforme (2 divise 2^32 : aucun biais de modulo). */
 export function cryptoBit(): 0 | 1 {
   const a = new Uint32Array(1);
@@ -38,30 +44,43 @@ export function cryptoBit(): 0 | 1 {
 
 export interface ThemeDecision {
   readonly theme: Theme;
+  /** `true` si le visiteur participe à l'expérience (consentement donné et interrupteur actif). */
+  readonly inExperiment: boolean;
   /** Valeur de l'en-tête `Set-Cookie` à poser, ou `null` si rien à poser. */
   readonly setCookie: string | null;
 }
 
+function cookieAttrs(secure: boolean, maxAge: number): string[] {
+  return [`Max-Age=${maxAge}`, 'Path=/', 'SameSite=Lax', 'HttpOnly', ...(secure ? ['Secure'] : [])];
+}
+
+/**
+ * Le consentement est requis PAR DÉFAUT (décision du porteur du projet, 6/12/2026) : sans cookie
+ * `vb_consent=granted`, le visiteur voit le thème de contrôle, AUCUN cookie d'expérience n'est posé
+ * et un éventuel `vb_theme` existant est supprimé (retrait du consentement).
+ */
 export function resolveTheme(input: {
   cookieHeader: string | null;
   abEnabled: boolean;
   secure: boolean;
   random?: () => 0 | 1;
 }): ThemeDecision {
-  // Interrupteur d'arrêt : tout le monde voit le thème de contrôle, sans cookie.
-  if (!input.abEnabled) return { theme: THEMES[0], setCookie: null };
-
+  const control = THEMES[0];
   const existing = readCookie(input.cookieHeader, THEME_COOKIE);
-  if (isTheme(existing)) return { theme: existing, setCookie: null };
+
+  // Interrupteur d'arrêt : tout le monde voit le thème de contrôle ; on nettoie un ancien cookie.
+  if (!input.abEnabled || !hasConsent(input.cookieHeader)) {
+    const clear =
+      existing === null ? null : [`${THEME_COOKIE}=`, ...cookieAttrs(input.secure, 0)].join('; ');
+    return { theme: control, inExperiment: false, setCookie: clear };
+  }
+
+  if (isTheme(existing)) return { theme: existing, inExperiment: true, setCookie: null };
 
   const theme = THEMES[(input.random ?? cryptoBit)()];
-  const attrs = [
+  const setCookie = [
     `${THEME_COOKIE}=${theme}`,
-    `Max-Age=${THEME_MAX_AGE_SECONDS}`,
-    'Path=/',
-    'SameSite=Lax',
-    'HttpOnly',
-    ...(input.secure ? ['Secure'] : []),
-  ];
-  return { theme, setCookie: attrs.join('; ') };
+    ...cookieAttrs(input.secure, THEME_MAX_AGE_SECONDS),
+  ].join('; ');
+  return { theme, inExperiment: true, setCookie };
 }

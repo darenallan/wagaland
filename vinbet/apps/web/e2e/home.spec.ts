@@ -17,10 +17,26 @@ test.describe('page d’accueil (L0)', () => {
     expect(problems).toEqual([]);
   });
 
-  test('le thème est attribué par le Worker, stable au rechargement, avec les couleurs de la marque', async ({
+  test('SANS consentement : thème encre, aucun cookie posé (consentement requis par défaut)', async ({
     page,
     context,
   }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'encre');
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme-server');
+    const names = (await context.cookies()).map((c) => c.name);
+    expect(names).not.toContain('vb_theme');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'encre');
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('vb_theme');
+  });
+
+  test('AVEC consentement : thème attribué par le Worker, stable, couleurs de la marque', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'vb_consent', value: 'granted', url: baseURL ?? '' }]);
     await page.goto('/');
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-theme-server', '');

@@ -1,6 +1,6 @@
 # Fiche jeu — Chasse au trésor
 
-> **Statut :** ⏳ fiche **courte** (L2), en attente de validation · fiche complète à rédiger avant **L7**.
+> **Statut :** ✅ fiche **courte** (L2), validée le 6/12/2026 · fiche complète à rédiger avant **L7**.
 
 | | |
 |---|---|

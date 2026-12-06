@@ -1,0 +1,21 @@
+# PostgreSQL local (doc 14 § 1). Même version majeure que Supabase (17).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: vinbet
+      POSTGRES_PASSWORD: vinbet
+      POSTGRES_DB: vinbet
+    ports:
+      # Lié à la boucle locale uniquement : jamais exposé sur le réseau.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vinbet -d vinbet']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:

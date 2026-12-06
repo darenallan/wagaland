@@ -1,0 +1,42 @@
+{
+  "name": "vinbet",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "dev": "node tools/scripts/dev.mjs",
+    "build": "npm run build -w @vinbet/web && npm run build -w @vinbet/api",
+    "lint": "eslint . --max-warnings=0 && prettier --check . && (cd apps/payout-relay && test -z \"$(gofmt -l .)\")",
+    "format": "prettier --write . && (cd apps/payout-relay && gofmt -w .)",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node tools/scripts/test.mjs",
+    "test:e2e": "npm run build -w @vinbet/web && npm run test:e2e -w @vinbet/web",
+    "db:migrate": "node tools/scripts/db.mjs up",
+    "db:rollback": "node tools/scripts/db.mjs rollback",
+    "db:new": "node tools/scripts/db.mjs new",
+    "db:seed": "node tools/scripts/db.mjs seed",
+    "db:reset": "node tools/scripts/db.mjs reset"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.19.0",
+    "dbmate": "^2.38.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "yaml": "^2.8.0"
+  }
+}

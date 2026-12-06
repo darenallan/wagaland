@@ -108,7 +108,8 @@ export const COUNTRIES = [
       { code: 'moov_bj', name: 'Moov Money', otpMode: 'none' },
       { code: 'celtiis_bj', name: 'Celtiis Cash', otpMode: 'none' },
     ],
-    phoneHint: 'Depuis fin 2024, les numéros béninois ont 10 chiffres : ajoutez 01 devant votre ancien numéro.',
+    phoneHint:
+      'Depuis fin 2024, les numéros béninois ont 10 chiffres : ajoutez 01 devant votre ancien numéro.',
   },
   {
     iso2: 'TG',

@@ -1,0 +1,22 @@
+{
+  "name": "@vinbet/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./countries": "./src/countries.ts",
+    "./errors": "./src/errors.ts",
+    "./money": "./src/money.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  }
+}

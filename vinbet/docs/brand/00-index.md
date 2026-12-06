@@ -8,11 +8,13 @@
 | [04-audit-critique-palette.md](04-audit-critique-palette.md) | Auto-critique de la palette initiale (faits mesurés, dérives, angles morts) |
 | [05-recherche-couleurs-et-engagement.md](05-recherche-couleurs-et-engagement.md) | Recherche : couleurs, confort, engagement, jeu responsable (sources, hypothèses, limites) |
 | [06-pistes-palettes-et-plan-de-test.md](06-pistes-palettes-et-plan-de-test.md) | 3 nouvelles palettes 2 + 1, comparaison, plan de test |
+| [07-themes-et-test-ab.md](07-themes-et-test-ab.md) | Thèmes « encre » et « indigo », attribution 50 / 50, tests, mesures et garde-fous |
+| [08-logo-style1-prompt-et-outils.md](08-logo-style1-prompt-et-outils.md) | Logo style 1 : outils, prompt de génération, itération |
 
 Un **artefact interactif** accompagne ce dossier (palette, simulation d'écran, comparaison des 3 logos, sélecteur).
 
 > Nom de la marque : **VinBet** (dossier du dépôt : `vinbet`).
 
 ## Étape suivante
-Choisissez un logo (« Style 1 », « Style 2 » ou « Style 3 »). Le prompt de génération détaillé
-(cadrage, contraintes 2 + 1, consignes d'itération) sera alors rédigé pour ce style précis.
+Choix actuels : thèmes **encre** (actuel) et **indigo** (C) en test A/B 50 / 50, logo **style 1** (voir 07 et 08).
+Reste à faire : brancher la mesure et l'attribution serveur (07), décider du niveau de personnalisation du logo (08), définir le thème clair dérivé (caisse, légal).

@@ -16,6 +16,8 @@ et quelle est la prochaine action possible.
 | Responsabilité | Limites, durée de session et aide visibles, sans culpabiliser | Messages légaux cachés ou en gris illisible |
 
 ## 3. Règle chromatique 2 + 1
+> ⚠ Cette section a été auditée dans le document 04 : la règle dérive (13 teintes dans la maquette, double CTA, 60/30/10 non tenu). Pistes alternatives dans le document 06.
+
 
 | Rôle | Nom | HEX | Usage | Part visée |
 |---|---|---|---|---|
@@ -37,7 +39,7 @@ Teintes dérivées (non comptées comme couleurs de marque, ce sont des tons des
 2. Citron = *action ou signal d'action* : Jouer, S'inscrire, Déposer, Lancer, badge « Live » en cours, focus actif.
 3. Jamais en fond de grande surface, jamais en texte courant, jamais en décor.
 4. Texte sur Citron : **Encre Marine** uniquement.
-5. Pas de rouge/vert « gagné/perdu » : un gain s'affiche en Ivoire gras, une perte en `text-muted`. On évite ainsi l'effet « feu d'artifice » et la dramatisation des pertes.
+5. Pas de rouge/vert « gagné/perdu » : un gain s'affiche en Ivoire gras, une perte en `text-muted`. On évite ainsi l'effet « feu d'artifice » et la dramatisation des pertes. **⚠ Règle révisée dans le document 04 : atténuer les pertes est une erreur ; gains et pertes doivent avoir le même poids.**
 
 ### Garde-fous de contraste (calculés, formule WCAG 2.x)
 | Paire | Ratio | Verdict |

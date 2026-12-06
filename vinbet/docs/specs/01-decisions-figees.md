@@ -66,7 +66,7 @@ Format : **décision**, puis *pourquoi*, puis ce que ça implique concrètement.
 
 **DF-35 — Workflows CI/CD à la racine : `.github/workflows/vinbet-*.yml`.** *Pourquoi : GitHub ne lit les workflows qu'à cet emplacement ; c'est la seule exception à la règle « tout dans `vinbet/` », inscrite dans le `CLAUDE.md` racine.* → Filtre `paths: ["vinbet/**"]`, `working-directory: vinbet`, préfixe `vinbet-` dans le nom des fichiers.
 
-**DF-34 — Thèmes encre et indigo, A/B 50/50 attribué côté serveur** (cookie `vb_theme`) ; surface claire pour la caisse et le légal. *Pourquoi : choix de branding déjà faits (`docs/brand/07`, `09`).* → Tokens `themes/*.css` réutilisés tels quels.
+**DF-34 — Thèmes encre et indigo, A/B 50/50 attribué côté serveur** (cookie `vb_theme`) ; surface claire pour la caisse et le légal. *Pourquoi : choix de branding déjà faits (`docs/brand/07`, `09`).* → Tokens `themes/*.css` réutilisés tels quels. **Les deux thèmes sont répartis 50/50 entre TOUS les visiteurs, sans consentement préalable** (décision du porteur du projet, 6/12/2026 ; l'interrupteur `THEME_AB=off` reste disponible). L'avis juridique sur le cookie `vb_theme` est de la responsabilité du porteur du projet (DF-04).
 
 ---
 

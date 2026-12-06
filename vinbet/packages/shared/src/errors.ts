@@ -17,6 +17,26 @@ export const ERROR_DEFINITIONS = {
   conflict: { status: 409, message: "L'état actuel ne permet pas cette opération." },
   business_rule_violated: { status: 422, message: "Cette opération n'est pas possible." },
   rate_limited: { status: 429, message: 'Trop de tentatives. Réessayez dans un instant.' },
+  // Authentification (L1) — doc 05 § 4
+  country_not_supported: { status: 422, message: "Ce pays n'est pas pris en charge." },
+  phone_invalid: { status: 422, message: "Ce numéro n'est pas valide." },
+  phone_not_mobile: { status: 422, message: 'Veuillez saisir un numéro de téléphone mobile.' },
+  turnstile_failed: { status: 403, message: 'La vérification de sécurité a échoué. Réessayez.' },
+  otp_resend_too_soon: {
+    status: 429,
+    message: 'Veuillez patienter avant de demander un nouveau code.',
+  },
+  otp_rate_limited: { status: 429, message: 'Trop de demandes de code. Réessayez plus tard.' },
+  otp_invalid: { status: 422, message: 'Code incorrect.' },
+  otp_expired: { status: 422, message: 'Ce code a expiré. Demandez-en un nouveau.' },
+  otp_locked: { status: 429, message: "Trop d'essais. Demandez un nouveau code." },
+  sms_unavailable: {
+    status: 503,
+    message: "Impossible d'envoyer le SMS pour le moment. Réessayez.",
+  },
+  profile_incomplete: { status: 403, message: 'Complétez votre profil pour continuer.' },
+  profile_already_completed: { status: 409, message: 'Votre profil est déjà complété.' },
+  account_suspended: { status: 403, message: 'Ce compte est suspendu.' },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },
   service_unavailable: { status: 503, message: 'Service momentanément indisponible.' },
 } as const satisfies Record<string, { status: number; message: string }>;

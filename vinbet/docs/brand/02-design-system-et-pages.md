@@ -73,6 +73,6 @@ Erreur : texte `danger` + icône + message explicite (jamais la couleur seule).
 - Jeu responsable : outils accessibles en 2 clics maximum depuis toute page ; solde et durée de session visibles en jeu.
 
 ## 5. Hypothèses et limites
-- Pas de composants de jeu eux-mêmes (tables live, slots) : leur UI vient des éditeurs, à encadrer par un cadre sobre Vinvest.
+- Pas de composants de jeu eux-mêmes (tables live, slots) : leur UI vient des éditeurs, à encadrer par un cadre sobre VinBet.
 - Valeurs d'états (`#D6FA63`, `#B2DB2B`) choisies à l'œil et à valider en usage.
 - Mode clair défini pour caisse/promos ; le reste du site est pensé sombre d'abord.

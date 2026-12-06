@@ -20,8 +20,10 @@ devRoutes.get('/ping', (c) => c.json({ pong: true, env: c.env.APP_ENV }));
 
 /**
  * `GET /api/_dev/last-otp?phone=+226…` — dernier SMS fictif envoyé à ce numéro (doc 05 § 3).
- * `POST /api/_dev/otp-reset` — supprime les défis d'un numéro et de l'IP locale (tests E2E : les
- * délais progressifs imposent sinon d'attendre entre deux connexions du même numéro).
+ * `POST /api/_dev/otp-reset` — supprime les défis OTP (tests E2E : les délais progressifs imposent
+ * sinon d'attendre entre deux connexions du même numéro).
+ * `POST /api/_dev/auth-reset` — vide comptes, sessions et défis (tests E2E déterministes ; le
+ * journal d'audit, en ajout seul, est conservé).
  */
 devRoutes.get('/last-otp', (c) => {
   const phone = c.req.query('phone') ?? '';
@@ -36,6 +38,17 @@ devRoutes.post('/otp-reset', async (c) => {
   const sql = createSql(c.env);
   try {
     await sql`DELETE FROM otp_challenges`;
+    clearFakeSmsOutbox();
+    return c.body(null, 204);
+  } finally {
+    c.executionCtx.waitUntil(closeSql(sql));
+  }
+});
+
+devRoutes.post('/auth-reset', async (c) => {
+  const sql = createSql(c.env);
+  try {
+    await sql`TRUNCATE users, auth_identities, otp_challenges, sessions CASCADE`;
     clearFakeSmsOutbox();
     return c.body(null, 204);
   } finally {

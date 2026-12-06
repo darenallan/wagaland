@@ -48,6 +48,7 @@ authRoutes.post('/otp/start', authLimit, withDb, async (c) => {
     phone: phone.e164,
     country: phone.country,
     ipHash: await hashIp(c.env.OTP_PEPPER, ip),
+    requestId: c.get('requestId'),
   });
   return c.json(result);
 });

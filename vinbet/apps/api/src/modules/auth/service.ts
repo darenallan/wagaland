@@ -104,6 +104,7 @@ export async function startOtp(args: {
   phone: string;
   country: CountryCode;
   ipHash: Uint8Array;
+  requestId: string;
 }): Promise<StartResult> {
   const { sql, sms, log, pepper, phone, country, ipHash } = args;
   const challengeId = crypto.randomUUID();
@@ -127,6 +128,14 @@ export async function startOtp(args: {
       RETURNING expires_at, resend_available_at`;
     const row = rows[0];
     if (!row) throw new Error('otp_challenge_insert_failed');
+    await writeAudit(tx, {
+      actorType: 'system',
+      action: 'auth.otp_started',
+      subjectType: 'otp_challenge',
+      subjectId: challengeId,
+      requestId: args.requestId,
+      metadata: { challengeId, country },
+    });
     return row;
   });
 
@@ -234,12 +243,17 @@ export async function verifyOtp(args: {
       await tx`
         UPDATE otp_challenges SET attempts = ${attempts}, status = ${locked ? 'LOCKED' : 'PENDING'}
          WHERE id = ${ch.id}`;
+      const attemptsLeft = ch.max_attempts - attempts;
+      await writeAudit(tx, {
+        actorType: 'system',
+        action: locked ? 'auth.otp_locked' : 'auth.otp_failed',
+        subjectType: 'otp_challenge',
+        subjectId: ch.id,
+        requestId: args.requestId,
+        metadata: { challengeId: ch.id, attemptsLeft },
+      });
       if (locked) return { error: new AppError('otp_locked') };
-      return {
-        error: new AppError('otp_invalid', {
-          details: { attemptsLeft: ch.max_attempts - attempts },
-        }),
-      };
+      return { error: new AppError('otp_invalid', { details: { attemptsLeft } }) };
     }
 
     await tx`UPDATE otp_challenges SET status = 'VERIFIED', verified_at = now() WHERE id = ${ch.id}`;
@@ -284,15 +298,17 @@ export async function verifyOtp(args: {
       ipHash: args.ipHash,
     });
 
-    await writeAudit(tx, {
+    const base = {
       actorType: 'user',
       actorId: user.id,
-      action: isNewUser ? 'auth.signup' : 'auth.login',
       subjectType: 'user',
       subjectId: user.id,
       requestId: args.requestId,
-      metadata: { country: user.country_iso2 },
-    });
+      metadata: { challengeId: ch.id, country: user.country_iso2 },
+    } as const;
+    await writeAudit(tx, { ...base, action: 'auth.otp_verified' });
+    if (isNewUser) await writeAudit(tx, { ...base, action: 'user.created' });
+    await writeAudit(tx, { ...base, action: 'auth.login' });
 
     return {
       user: {

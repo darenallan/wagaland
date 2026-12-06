@@ -569,7 +569,48 @@ describe('Contrat et sécurité des routes d’authentification (doc 05 § 5)', 
     const rows = await withSql(
       (sql) => sql<{ action: string }[]>`SELECT action FROM audit_log ORDER BY id DESC LIMIT 1`,
     );
-    expect(rows[0]?.action).toBe('auth.signup');
+    expect(rows[0]?.action).toBe('auth.login');
+  });
+});
+
+describe('Journal d’audit (doc 04 § 3)', () => {
+  it('un parcours enregistre les événements validés, sans numéro ni code', async () => {
+    const before = await withSql(
+      (sql) => sql<{ id: number }[]>`SELECT coalesce(max(id), 0)::int AS id FROM audit_log`,
+    );
+    const since = before[0]?.id ?? 0;
+    const s = await startOtp();
+    const wrong = s.code === '000000' ? '111111' : '000000';
+    await post('/api/auth/otp/verify', { challengeId: s.challengeId, code: wrong });
+    const rows = await withSql(
+      (sql) => sql<{ action: string; metadata: unknown }[]>`
+        SELECT action, metadata FROM audit_log WHERE id > ${since} ORDER BY id`,
+    );
+    const actions = rows.map((r) => r.action);
+    expect(actions).toContain('auth.otp_started');
+    expect(actions).toContain('auth.otp_failed');
+    const dump = JSON.stringify(rows);
+    expect(dump).not.toContain(BF_PHONE);
+    expect(dump).not.toContain(s.code);
+  });
+
+  it('une inscription réussie écrit auth.otp_verified, user.created puis auth.login', async () => {
+    const before = await withSql(
+      (sql) => sql<{ id: number }[]>`SELECT coalesce(max(id), 0)::int AS id FROM audit_log`,
+    );
+    await signIn();
+    const rows = await withSql(
+      (sql) =>
+        sql<
+          { action: string }[]
+        >`SELECT action FROM audit_log WHERE id > ${before[0]?.id ?? 0} ORDER BY id`,
+    );
+    expect(rows.map((r) => r.action)).toEqual([
+      'auth.otp_started',
+      'auth.otp_verified',
+      'user.created',
+      'auth.login',
+    ]);
   });
 });
 

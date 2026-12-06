@@ -31,7 +31,7 @@ meRoutes.patch('/', authLimit, withDb, requireSession, async (c) => {
   await writeAudit(sql, {
     actorType: 'user',
     actorId: auth.user.id,
-    action: 'profile.complete',
+    action: 'user.profile_completed',
     subjectType: 'user',
     subjectId: auth.user.id,
     requestId: c.get('requestId'),

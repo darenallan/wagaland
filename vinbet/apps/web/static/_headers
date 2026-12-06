@@ -1,0 +1,11 @@
+# En-têtes des fichiers servis directement par la plateforme (Workers Static Assets).
+# Les pages HTML et l'API passent par le Worker (apps/api/src/lib/security-headers.ts).
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+/themes/*
+  Cache-Control: public, max-age=3600
+  X-Content-Type-Options: nosniff
+/icons/*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff

@@ -1,0 +1,32 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * E2E (doc 14 § 2) : Playwright contre `wrangler dev` (le Worker sert l'API ET le build du front)
+ * + build du web. Prérequis : `npm run build -w @vinbet/web` et PostgreSQL local démarré.
+ * `PW_CHROMIUM_PATH` permet d'utiliser un Chromium préinstallé.
+ */
+const PORT = 8787;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'off',
+    launchOptions: process.env.PW_CHROMIUM_PATH
+      ? { executablePath: process.env.PW_CHROMIUM_PATH }
+      : {},
+  },
+  projects: [{ name: 'mobile-chrome', use: { ...devices['Pixel 7'] } }],
+  webServer: {
+    command: `npx wrangler dev --port ${PORT} --var APP_ORIGIN:http://localhost:${PORT}`,
+    cwd: '../api',
+    url: `http://localhost:${PORT}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    env: { WRANGLER_SEND_METRICS: 'false' },
+  },
+});

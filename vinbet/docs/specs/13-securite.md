@@ -1,0 +1,104 @@
+# 13 — Sécurité : exigences vérifiables
+
+> **Statut :** ⏳ **proposé, en attente de validation du porteur du projet** · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale).
+> **Principe :** chaque ligne est **testable**. `[x]` = déjà livré **et** couvert par un test (L0) ; `[ ]` = à livrer dans le lot indiqué. Référentiel : OWASP ASVS niveau 2 (chapitres retenus ci-dessous) et OWASP Top 10.
+
+## 1. En-têtes HTTP exacts
+
+| En-tête | Valeur | Où |
+|---|---|---|
+| `Content-Security-Policy` (API) | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` | toute réponse `/api/*` |
+| `Content-Security-Policy` (HTML, en-tête) | `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'` | pages HTML (Worker) |
+| CSP (HTML, `<meta>` générée par SvelteKit au build) | `default-src 'none'; script-src 'self' 'sha256-<hash du script d'amorçage>'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'` | pages HTML |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` (`preload` seulement une fois le domaine arrêté, I-01) | tout |
+| `X-Content-Type-Options` | `nosniff` | tout |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | tout |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | tout |
+| `Cross-Origin-Opener-Policy` | `same-origin` | tout |
+| `Cross-Origin-Resource-Policy` | `same-origin` | `/api/*` |
+| `Cache-Control` | `no-store` (API) · `no-cache` + `Vary: Cookie` (HTML) · `immutable` 1 an (`/_app/immutable/*`) | selon route |
+
+Ajouts L1 : le widget Turnstile exige d'élargir la CSP **de la seule page `/connexion`** : `script-src … https://challenges.cloudflare.com`, `frame-src https://challenges.cloudflare.com`, `connect-src … https://challenges.cloudflare.com`. Aucune autre page n'est élargie. Pas de `unsafe-inline` pour les scripts ; seule dérogation : `style-src-attr 'unsafe-inline'` (annonceur de routes SvelteKit, attribut `style` uniquement).
+
+## 2. Liste ASVS retenue
+
+### V2 — Authentification
+- [ ] (L1) Code OTP 6 chiffres, aléatoire cryptographique, haché HMAC avec pepper, comparaison en temps constant, usage unique, expiration 5 min, 5 essais (doc 06).
+- [ ] (L1) Quotas par numéro, IP (hachée), pays et global ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable.
+- [ ] (L1) Aucune énumération de comptes (réponses de même forme, même statut, même messages).
+- [ ] (L5) Step-up OTP avant retrait ; gel des retraits 24 h après changement d'appareil.
+
+### V3 — Sessions
+- [ ] (L1) Jeton 256 bits, seul le SHA-256 stocké ; cookie `__Host-vb_sid` `HttpOnly; Secure; SameSite=Lax; Path=/` sans `Domain`.
+- [ ] (L1) Jeton régénéré à chaque connexion ; inactivité 7 j, durée absolue 30 j ; révocation immédiate (vérification en base à chaque requête).
+- [ ] (L1) Rien dans `localStorage`/`sessionStorage` (test : le front n'appelle jamais ces API pour un jeton).
+
+### V4 — Contrôle d'accès
+- [ ] (L1) Chaque route authentifiée déclare explicitement son niveau d'accès (`PENDING_PROFILE` / `ACTIVE`) ; par défaut `ACTIVE` exigé.
+- [ ] (L1) Un utilisateur ne lit que **ses** ressources (le `user_id` vient de la session, jamais du corps ou de l'URL).
+- [ ] (L8) RBAC support / finance / admin derrière Cloudflare Access ; chaque action admin produit une ligne d'audit.
+
+### V5 — Validation des entrées
+- [x] (L0) Format d'erreur unique ; aucune erreur interne exposée (`internal_error` générique).
+- [ ] (L1) Tout corps/paramètre passe par un schéma Valibot **strict** (`strictObject`), taille de corps ≤ 4 Ko sur l'auth ; Unicode normalisé NFC pour les noms.
+- [x] (L0) SQL paramétré uniquement ; `sql.unsafe` interdit par ESLint (`no-restricted-syntax`) hors migrations.
+
+### V7 — Journalisation
+- [x] (L0) Logs JSON, masquage automatique des clés sensibles et des numéros (`maskPhone`) ; un champ ne peut pas écraser `level`/`msg`.
+- [x] (L0) `X-Request-Id` jamais repris d'un client (anti-injection de logs).
+- [ ] (L1) Ni OTP, ni jeton, ni cookie, ni IP en clair dans les logs (test qui parcourt les logs d'un parcours complet). Exception : le **faux** SMS en `APP_ENV=local`.
+- [ ] (L1) Événements d'audit d'authentification (doc 04 § 3).
+
+### V8 — Protection des données
+- [x] (L0) `/api/*` en `no-store` ; jamais de cache sur les données personnelles ou financières (DF-32).
+- [ ] (L1) Numéro complet visible uniquement par son propriétaire ; masqué partout ailleurs (logs, audit, back-office par défaut).
+- [ ] (L9) Test automatisé : aucune réponse `/api/*` (hors catalogue) en cache Service Worker.
+
+### V9 — Communications
+- [x] (L0) HSTS ; HTTPS imposé par Cloudflare ; `SASPAY_BASE_URL` du relais en HTTPS obligatoire (HTTP seulement vers `localhost`).
+- [ ] (L4) Webhooks : HMAC-SHA256 sur `"{timestamp}.{corps brut}"`, tolérance 300 s, comparaison en temps constant, 401 sans mise en file si invalide.
+
+### V13/V14 — API et configuration
+- [x] (L0) Contrôle d'`Origin` sur toute mutation (anti-CSRF) ; routes `/_dev/*` en 404 hors `APP_ENV=local`.
+- [x] (L0) CSP stricte sans `unsafe-inline` pour les scripts (vérifiée en navigateur : aucune violation).
+- [ ] (L1) Limitation de débit par IP sur les routes d'auth (binding `AUTH_LIMITER`).
+- [ ] (L9) Revue complète de cette liste ; écarts acceptés **par écrit**.
+
+## 3. CSRF et origine
+`SameSite=Lax` **et** contrôle d'`Origin` strict (égalité avec `APP_ORIGIN`, jamais un préfixe) sur `POST/PUT/PATCH/DELETE`. Exemptions : uniquement `/api/webhooks/saspay` (L4, signature HMAC). Aucun CORS : l'API n'est consommée que depuis la même origine ; aucune réponse n'envoie `Access-Control-Allow-*`.
+
+## 4. Validation des entrées
+Ordre invariant : taille du corps → JSON → schéma Valibot strict → règles métier (`phone.ts`, doc 03) → quotas → effet. Toute valeur rejetée renvoie `validation_failed` avec la **liste des champs**, jamais la valeur reçue. Les identifiants d'URL sont des UUID validés avant toute requête SQL.
+
+## 5. Quotas par route
+Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (numéro, IP, pays, global, en base). Dépassement : `429` + `Retry-After`. Alerte quand le quota pays atteint 80 % ou que le plafond global est touché (canal à définir, I-07).
+
+## 6. Secrets
+| Nom | Lot | Emplacement | Rotation |
+|---|---|---|---|
+| `OTP_PEPPER` (≥ 32 octets aléatoires) | L1 | `wrangler secret`, `.dev.vars` en local | Rotation autorisée : invalide les OTP en cours et réinitialise les compteurs IP (acceptable) |
+| `TURNSTILE_SECRET_KEY` | L1 | idem | À la demande |
+| `SMS_PROVIDER_API_KEY` | L1 | idem | Selon le fournisseur |
+| `SASPAY_PAYIN_KEY`, `SASPAY_WEBHOOK_SECRET` | L4 | Worker | À la demande ; le secret de webhook n'est affiché qu'une fois |
+| `PAYOUT_ORDER_HMAC_KEY` | L5 | Worker **et** relais | Rotation coordonnée |
+| `SASPAY_PAYOUT_KEY` | L5 | **relais seul** (`/etc/vinbet/payout-relay.env`, `0600`) | À la demande |
+
+Règles : un secret **par environnement** ; jamais dans Git, les logs, les erreurs ni le front ; `.dev.vars` ignoré par Git ; `.dev.vars.example` ne contient que des valeurs factices explicitement étiquetées.
+
+## 7. Relais de payout (L5)
+Durcissement défini au doc 14 § 8 (aucun port entrant, `ufw`, SSH par clés, unité systemd durcie, Cloudflare Tunnel + Access). Tests : le relais refuse de démarrer s'il écoute hors boucle locale (**fait en L0**, `internal/config`) ; scan de ports du VPS sans port ouvert (L5).
+
+## 8. Tests de sécurité automatisés attendus
+- [x] En-têtes de sécurité et `no-store` présents sur `/api/*` ; 404 des routes `_dev` hors local ; 403 sur mutation sans `Origin` correct ; `X-Request-Id` non falsifiable.
+- [x] Aucun secret dans les logs/erreurs du relais Go ; configuration invalide = refus de démarrer.
+- [ ] (L1) Parcours OTP complet : aucun OTP, jeton ou IP en clair dans les logs ni en base (`code_hash`/`token_hash`/`ip_hash` uniquement).
+- [ ] (L1) Énumération : réponses de `otp/start` indiscernables (forme, statut) pour numéro connu / inconnu.
+- [ ] (L1) Brute force : 6ᵉ essai refusé ; défi remplacé invalide ; défi réutilisé refusé.
+- [ ] (L1) Fixation de session : le cookie après connexion diffère de tout cookie antérieur.
+- [ ] (L1) `npm audit --audit-level=high` sans échec (déjà en CI).
+
+## 9. Interdits
+- Ne jamais désactiver une règle de sécurité pour « faire passer » un test ; ne jamais ajouter `unsafe-inline`/`unsafe-eval` pour les scripts.
+- Ne jamais exposer la base (Data API Supabase désactivée, pas de clé `anon`) ni le relais sur un port public.
+- Ne jamais logguer : OTP, jetons, clés, cookies, signatures, IP en clair ; numéros toujours masqués.
+- Ne jamais faire confiance à un identifiant d'utilisateur venant du client ; ne jamais mettre en cache `/api/*` (sauf catalogue public).

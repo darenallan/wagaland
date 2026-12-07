@@ -26,7 +26,7 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [x] (L1) Code OTP 6 chiffres, aléatoire cryptographique, haché HMAC avec pepper, comparaison en temps constant, usage unique, expiration 5 min, 5 essais (doc 06).
 - [x] (L1) Délais de renvoi **progressifs** par numéro (60 s → 1 h) et par IP hachée ; Turnstile avant tout SMS ; **échec fermé** si Turnstile injoignable. Pas de plafond par pays ni global (décision du 6/12/2026) : volume surveillé par log `otp.volume`.
 - [x] (L1) Aucune énumération de comptes (réponses de même forme, même statut, même messages).
-- [ ] (L5) Step-up OTP avant retrait ; gel des retraits 24 h après changement d'appareil.
+- [ ] (L5) Step-up OTP avant retrait (voir V4 quater) ; gel des retraits 24 h après changement d'appareil **reporté** (aucun identifiant d'appareil avant L9).
 
 ### V3 — Sessions
 - [x] (L1) Jeton 256 bits, seul le SHA-256 stocké ; cookie `__Host-vb_sid` `HttpOnly; Secure; SameSite=Lax; Path=/` sans `Domain`.
@@ -54,6 +54,17 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [ ] (L4) OTP de paiement (avant/après push) : jamais stocké, journalisé ni audité ; 3 essais de confirmation par dépôt ; création de dépôts limitée (10/h, 3 ouverts) pour freiner le *card testing* et l'abus de pushs USSD.
 - [ ] (L4) Un joueur ne lit et n'agit que sur **ses** dépôts (`404` indiscernable) ; le numéro débité est saisi par le joueur (pays du compte, mobile valide), jamais renvoyé en clair, et limité à **5 dépôts/heure** tous joueurs confondus pour qu'on ne puisse pas harceler un tiers de demandes USSD.
 - [ ] (L4) Rapprochement quotidien : orphelin SasPay, crédit sans contrepartie ou statut divergent → alerte, **jamais** de crédit automatique en dehors de `settleDeposit`.
+
+### V4 quater — Retraits et relais (L5, à valider)
+- [ ] (L5) Bénéficiaire = numéro vérifié du compte, jamais fourni par le client (schéma strict : tout champ `phone`/`msisdn`/`beneficiary` → `400`).
+- [ ] (L5) Step-up : code lié au joueur, au montant et au réseau, à usage unique, 5 essais, 5 min ; jamais de code en clair en base ni dans les logs ; délais progressifs propres à l'usage `withdrawal`.
+- [ ] (L5) Blocage des fonds et création dans **une** transaction (`FOR UPDATE` sur le joueur) ; règlement/libération par `settleWithdrawal` seul, après `/verify/` ; **aucune libération sur incertitude** (timeout, 5xx, 403 d'exploitation) ; au plus **un** payout par retrait (clé d'idempotence = `withdrawals.id` + journal du relais).
+- [ ] (L5) Ordres signés (HMAC-SHA256 sur `"{timestamp}.{corps brut}"`, 120 s, temps constant) ; le relais revérifie signature, expiration, pays, réseau, plafond d'ordre et plafond journalier avant d'appeler SasPay ; vecteurs partagés TypeScript ↔ Go.
+- [ ] (L5) La clé `PAYOUT` n'existe que dans l'environnement du relais (test : absente de `env.ts`, de `wrangler.jsonc` et des fichiers du Worker) ; le Worker vérifie les payouts **par le relais**.
+- [ ] (L5) Le relais n'écoute que `127.0.0.1`, **aucun port entrant** (scan externe du VPS), unité systemd durcie, Cloudflare Access en plus de la signature.
+- [ ] (L5) Approbation manuelle : transitions identiques à l'API, audit avec le nom de l'approbateur, jamais d'`UPDATE` libre ; seuils d'auto-approbation en variables non secrètes.
+- [ ] (L5) Aucun numéro en clair, code, signature, clé ni corps d'ordre dans les logs du Worker **et** du relais ; interrupteur `WITHDRAWALS_PAUSED`.
+- [ ] (L5) « Gel 24 h après changement d'appareil » : **reporté** (aucun identifiant d'appareil avant L9) ; compensé par « pas d'auto-approbation du 1er retrait » (doc 08 § 20).
 
 ### V5 — Validation des entrées
 - [x] (L0) Format d'erreur unique ; aucune erreur interne exposée (`internal_error` générique).

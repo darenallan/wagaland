@@ -1,6 +1,6 @@
 # 08 — Paiements SasPay (partie dépôt)
 
-> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** rédigée avant L5 (§ 13).
+> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** §§ 16 à 27 (L5, en attente de validation).
 > **Principe :** SasPay encaisse, **nous** créditons. Aucun crédit sans `GET /payments/{id}/verify/` à `SUCCESS` ; un webhook n'est qu'un signal pour aller vérifier. Un dépôt est une **intention** (`deposits`) avec une machine d'état stricte ; le crédit et le changement d'état partent dans **la même transaction** (`postEntry`, doc 07).
 > **Source des faits SasPay :** copie locale `docs/vendor/saspay/` (OpenAPI + pages, voir son `README.md` pour les incohérences connues). Si quelque chose y manque : demander, ne rien inventer.
 
@@ -207,7 +207,7 @@ Le sandbox exige les clés `sk_test_…` et le secret de webhook (**I-10**) : ce
 
 ## 13. Retraits (partie à rédiger avant L5)
 
-Hors périmètre de ce document pour L4 : relais Go, clé `PAYOUT`, `POST /payouts/initialize/` (IP whitelistée), machine d'état des retraits, step-up OTP, plafonds. Seront ajoutés ici (§ 13 à 20) avant le lot L5, et soumis à validation.
+Voir **la partie retrait (L5), §§ 16 à 27, en fin de document** : relais Go, clé `PAYOUT`, `POST /payouts/initialize/` (IP whitelistée), machine d'état des retraits, step-up OTP, plafonds.
 
 ## 14. Décisions du porteur du projet
 
@@ -234,3 +234,168 @@ Hors périmètre de ce document pour L4 : relais Go, clé `PAYOUT`, `POST /payou
 - Ne jamais passer un montant décimal ou flottant hors de l'adaptateur ; ne jamais faire confiance à une `checkout_url` non `https:` hors local.
 - Ne jamais mettre la clé `PAYOUT` dans le Worker, ni la clé `PAYIN` dans le relais.
 - Ne jamais réutiliser une `Idempotency-Key` SasPay pour une autre intention (clé = `deposits.id`).
+
+---
+
+# Partie retrait (L5)
+
+> **Statut :** 🟡 **rédigé le 7/12/2026, en attente de validation du porteur du projet** (décisions W-1 à W-9 du § 26) · **Lot :** L5 · **Prérequis :** docs 01 (DF-18, DF-21, DF-22, DF-23), 04 § 2 quinquies, 05 § 3 quinquies, 06 § 6 bis, 07 (écritures `withdrawal_*`), 11 § 2 quinquies, 13 § 7, 14 § 8.
+> **Principe :** le joueur demande, **nous** bloquons l'argent, un **relais Go à IP fixe** (seul détenteur de la clé `PAYOUT`) paie, et **seul `GET /payouts/{id}/verify/` à `SUCCESS`** règle le retrait. Tant qu'on n'est pas **certain** qu'aucun payout n'existe, l'argent reste bloqué : **on ne libère jamais sur un doute** (§ 22).
+
+## 16. Valeurs fixées (paramètres, pas du code en dur)
+
+| Paramètre | Valeur proposée | Où |
+|---|---|---|
+| Retrait minimum | **2 000 XOF** (W-1) | `WITHDRAWAL_MIN_XOF`, `packages/shared/src/limits.ts` |
+| Retrait maximum (par retrait) | **500 000 XOF** (W-1) | `WITHDRAWAL_MAX_XOF` |
+| Total retiré par joueur et par jour (UTC) | **1 000 000 XOF** (W-1) | `WITHDRAWAL_MAX_PER_DAY_XOF` |
+| Retraits ouverts par joueur (ni `PAID`, ni `FAILED`, ni `REJECTED`, ni `CANCELLED`) | **2 maximum** (W-1) | `WITHDRAWAL_MAX_OPEN` |
+| Demandes de retrait par heure et par joueur | **5** | `WITHDRAWAL_MAX_PER_HOUR` |
+| Auto-approbation (W-3) : montant ≤ | **50 000 XOF** ; cumul auto-approuvé sur 24 h ≤ **100 000 XOF** ; **jamais** pour le 1er retrait du joueur | variables du Worker `WITHDRAWAL_AUTO_APPROVE_MAX`, `WITHDRAWAL_AUTO_APPROVE_DAILY_MAX` (non secrètes, `wrangler.jsonc`) |
+| Plafonds du relais (indépendants du Worker, DF-18) | par ordre `MAX_ORDER_AMOUNT = 500 000` ; par jour UTC `MAX_DAILY_AMOUNT = 20 000 000` (tous joueurs) | `/etc/vinbet/payout-relay.env` |
+| Validité du code step-up | **5 min**, 5 essais (comme l'auth) | doc 06 § 6 bis |
+| Validité d'un ordre signé | **120 s** (le Worker re-signe à chaque tentative) | § 21 |
+| Appel SasPay par le relais | **20 s** (initialisation), **10 s** (vérification) | relais |
+| Reprises d'un envoi incertain | file : 6 essais (10 s, 30 s, 2 min, 5 min, 10 min, 30 min) puis `UNKNOWN` ; reprises toutes les 30 min jusqu'à **24 h**, puis `REVIEW` | § 22 |
+| Interrupteur d'urgence | variable `WITHDRAWALS_PAUSED=true` : plus de nouvelle demande (`503 withdrawals_paused`), les retraits déjà acceptés continuent (W-9) | `wrangler.jsonc` |
+
+Montant : **entier XOF** (DF-06). La conversion en `"5000.00"` n'existe que dans l'adaptateur et le relais.
+
+## 17. Qui paie quoi
+
+- **Bénéficiaire = le seul numéro vérifié du compte** (DF-23) : jamais saisi, jamais modifiable ; copié dans `withdrawals.beneficiary_phone` à la demande (E.164). Le joueur choisit **son réseau** parmi ceux du pays (aucune déduction depuis le préfixe, doc 03) ; devise `XOF`, pays = pays du compte (SasPay refuse tout écart, `currency_country_mismatch`).
+- **Frais (W-2) : `fee_charge_mode: "DEDUCTED"`** — les frais sont **retirés du montant versé** : le joueur est débité de `montant`, **reçoit `montant − frais`**. Le grand livre ne bouge que de `montant` (blocage puis règlement : aucun nouveau type d'écriture). L'écran affiche une **estimation** calculée depuis `payout.tiers` de `GET /pricing/my-rates/` (pourcentage, minimum, plafond ; libellée « environ »), puis les **frais réels** (`montant − net_amount`) après paiement.
+- Plage effective par réseau : `[max(2 000, min des paliers payout), min(500 000, max des paliers payout)]`. Un réseau dont `payout.available` est faux, ou dont `payout.otp_required` est vrai (non géré en L5), n'est **pas proposé**.
+- Réseaux proposés = intersection du référentiel (`countries.ts`), de `GET /networks/` (actif) et de `my-rates` (`payout.available`), mêmes caches que le dépôt (§ 3).
+
+## 18. Machine d'état d'un retrait
+
+États : `HELD` (argent bloqué, en attente d'approbation) · `APPROVED` (autorisé, à envoyer) · `SENDING` (ordre transmis au relais, réponse non encore certaine) · `PENDING` (SasPay a accepté le payout, on attend son résultat) · `UNKNOWN` (envoi incertain, argent toujours bloqué) · **`PAID`** (terminal) · **`FAILED`** (terminal : échec certain, argent rendu) · **`REJECTED`** (terminal : refus manuel, argent rendu) · **`CANCELLED`** (terminal : annulé par le joueur, argent rendu) · `REVIEW` (anomalie, résolue à la main puis par le back-office L8).
+
+| De → Vers | Déclencheur | Effets (même transaction) |
+|---|---|---|
+| (création) → `HELD` | `POST /api/withdrawals` valide, code step-up accepté | ligne insérée, **`withdrawal_hold`** (`user_cash −A`, `user_withdraw_hold +A`), audit `withdrawal.requested` |
+| `HELD` → `APPROVED` | règle d'auto-approbation (§ 20) satisfaite, **dans la même transaction que la création** ; ou approbation manuelle | `approval = 'auto'` ou `'manual'` + `approved_by`, audit `withdrawal.approved` |
+| `HELD` → `REJECTED` / `CANCELLED` | refus manuel / annulation du joueur (seulement en `HELD`) | **`withdrawal_release`**, audit |
+| `APPROVED` → `SENDING` | le consommateur de la file prend l'ordre | `attempts + 1` |
+| `SENDING` → `PENDING` | le relais répond « accepté » + `payout_id` | `saspay_payout_id` |
+| `SENDING` → `FAILED` | le relais répond **rejet définitif** (§ 22) | **`withdrawal_release`**, audit `withdrawal.failed` |
+| `SENDING` → `UNKNOWN` | 6 essais sans réponse certaine | alerte |
+| `UNKNOWN` → `PENDING` / `FAILED` | reprise de l'envoi (même `Idempotency-Key`) ou vérification | idem |
+| `PENDING` → `PAID` | `/verify/` = `SUCCESS` | **`withdrawal_settle`** (`user_withdraw_hold −A`, `psp_clearing +A`), `net_amount`, `fee_amount`, audit `withdrawal.paid` |
+| `PENDING` → `FAILED` | `/verify/` = `FAILED` | **`withdrawal_release`** |
+| `SENDING` / `PENDING` / `UNKNOWN` → `REVIEW` | `UNKNOWN` > 24 h ; ou incohérence (devise, sens) | alerte ; **argent toujours bloqué** ; aucune écriture automatique |
+| `FAILED` → `REVIEW` | rapprochement : SasPay `SUCCESS` alors que nous avons rendu l'argent | alerte ; correction par écriture d'ajustement manuelle (DF-30) |
+
+Toute autre transition est **impossible** : un trigger `withdrawals_guard` (doc 04 § 2 quinquies) la refuse (colonnes immuables, états finaux figés, ni `DELETE` ni `TRUNCATE`). Le grand livre garantit en plus (invariant I6a, doc 07) : un seul blocage, au plus un règlement **ou** une libération.
+
+**Écart de montant à `SUCCESS`.** L'argent est déjà parti : le retrait passe quand même à `PAID` (sinon le blocage resterait éternel), avec `anomaly` renseigné (`net_mismatch`, `currency_mismatch`, `direction_mismatch`, `decimal_amount`) + log `error` + alerte.
+
+## 19. Création : step-up OTP puis blocage (W-5)
+
+1. `GET /api/withdrawal/options` → réseaux, plage, solde disponible, numéro masqué, estimation des frais par réseau.
+2. `POST /api/withdrawals/otp` `{ amount, network }` : après validation (réseau, plage, solde ≥ montant, plafonds), envoie un **code au numéro vérifié** (jamais saisi) ; le défi (`purpose = 'withdrawal'`) est **lié à l'intention** par `intent_hash = sha256("withdrawal|<network>|<amount>")`. Mêmes délais progressifs que l'auth, **comptés séparément** de la connexion (un joueur qui vient de se connecter peut retirer). Réponse : `challengeId`, `resendAvailableAt`.
+3. `POST /api/withdrawals` `{ amount, network, challengeId, code }` + `Idempotency-Key` : **en une seule transaction** `FOR UPDATE` sur le joueur → rejeu idempotent éventuel → plafonds (§ 16) → solde → **vérification du code** (hash, essais, expiration, `intent_hash` identique, défi du joueur) → insertion `HELD` → `postEntry(withdrawalHoldEntry)` → décision d'approbation (§ 20) → audit. Un code faux consomme un essai et **ne crée rien**. Un code valable ne sert **qu'une fois** (le défi passe `VERIFIED`).
+4. Après le `COMMIT`, si `APPROVED` : mise en file de l'ordre (`vinbet-payout-orders`), sinon rien (le cron du § 23 rattrape toute mise en file perdue : modèle « outbox »).
+
+Aucune route n'accepte un bénéficiaire. Un compte qui n'est pas `ACTIVE` est refusé (`requireActive`).
+
+## 20. Approbation (W-3, W-7)
+
+**Auto-approbation** si **toutes** les conditions sont vraies : montant ≤ `WITHDRAWAL_AUTO_APPROVE_MAX` ; cumul (24 h glissantes) des retraits auto-approuvés du joueur + ce montant ≤ `WITHDRAWAL_AUTO_APPROVE_DAILY_MAX` ; le joueur a déjà un retrait `PAID`. Sinon `HELD` : approbation **manuelle**, sans back-office avant L8, par `tools/scripts/withdrawals.mjs` :
+
+```bash
+node tools/scripts/withdrawals.mjs list                         # retraits HELD (id, joueur, montant, réseau, âge)
+node tools/scripts/withdrawals.mjs approve <id> --by <nom>      # HELD -> APPROVED (+ audit, nom de l'approbateur)
+node tools/scripts/withdrawals.mjs reject  <id> --by <nom> --reason <texte court>   # HELD -> REJECTED + libération
+```
+
+Le script n'agit que par les fonctions du Worker/SQL contrôlé (transitions et écritures identiques à celles de l'API, jamais d'`UPDATE` libre), refuse hors `HELD`, et écrit `audit_log` avec `--by`. Un retrait `HELD` depuis plus de 72 h déclenche une alerte (`withdrawal.stale_held`). Le joueur peut **annuler** (`POST /api/withdrawals/:id/cancel`) tant qu'il est `HELD` (W-8).
+
+> **Hors périmètre L5** (à décider avec la conformité, doc 15) : exigence de jeu minimal avant retrait (anti-blanchiment : ne pas retirer un dépôt non joué), seuil de vérification d'identité, « gel de 24 h après changement d'appareil » du doc 13 (aucun identifiant d'appareil avant L9 : remplacé par la règle « jamais d'auto-approbation du 1er retrait », W-6).
+
+## 21. Protocole du relais (Go, `apps/payout-relay`)
+
+Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tunnel + Access (en-têtes `CF-Access-Client-Id/-Secret`, **en plus** de la signature : l'un ne remplace pas l'autre).
+
+**Signature.** Corps JSON brut ; en-têtes `X-Order-Timestamp` (secondes Unix) et `X-Order-Signature` = hex(HMAC-SHA256(`PAYOUT_ORDER_HMAC_KEY`, `"{timestamp}.{corps brut}"`)). Le relais vérifie **avant tout** (comparaison en temps constant) ; tolérance **120 s** ; corps ≤ 4 Kio ; `Content-Type: application/json`. Vecteurs de test partagés TypeScript ↔ Go : `packages/shared/test-vectors/payout-order.json`.
+
+| Route du relais | Corps (JSON) | Réponse |
+|---|---|---|
+| `POST /v1/payouts` | `{ orderId, country, network, msisdn, amount, currency:"XOF", issuedAt, expiresAt }` (`orderId` = `withdrawals.id`) | `200 { outcome: "accepted", payoutId, providerStatus }` · `200 { outcome: "rejected", code }` (rejet définitif) · `200 { outcome: "unknown" }` (incertain) · `401` signature/horodatage · `422` ordre invalide ou hors plafond · `503` relais en pause |
+| `POST /v1/payouts/verify` | `{ payoutId }` | `200 { providerStatus, netAmount, requestedAmount, currency, flowDirection }` ou `200 { outcome: "unknown" }` |
+| `GET /healthz` | — | `200` (déjà livré en L0) |
+
+**Contrôles du relais avant d'appeler SasPay** (chacun testé) : signature ; horodatage ; `expiresAt` non dépassé et `expiresAt − issuedAt ≤ 10 min` ; `country` ∈ `ALLOWED_COUNTRIES` ; `network` appartient à ce pays (table fermée du relais, copie de `countries.ts` vérifiée par test) ; `amount` entier, `0 < amount ≤ MAX_ORDER_AMOUNT` ; total du jour UTC + `amount` ≤ `MAX_DAILY_AMOUNT` ; `msisdn` au format E.164 du pays ; `currency == "XOF"`.
+
+**Journal local (défense en profondeur contre le double paiement).** Le relais tient un fichier `payouts.jsonl` (dans son `StateDirectory`, ajout seul, `fsync` avant chaque appel SasPay) : `{orderId, state: "sending"|"accepted"|"rejected", payoutId?}`. Un `orderId` déjà `accepted` ou `rejected` renvoie la **réponse enregistrée sans rappeler SasPay** ; un `orderId` resté `sending` (coupure en plein appel) est rejoué avec la **même `Idempotency-Key = orderId`**. Le total du jour est reconstruit depuis ce journal au démarrage.
+
+**Appel SasPay.** `POST /payouts/initialize/` avec `Idempotency-Key: <orderId>`, `fee_charge_mode: "DEDUCTED"`, `recipient.msisdn`, `customer.phone`/`email` (même forme que le dépôt : `u-<uuid sans tirets>@vinvest.win`), `metadata: { withdrawal_id }`. Jamais de redirection suivie. Clé `PAYOUT` dans l'en-tête `Authorization` seulement ; journaux : numéros masqués, jamais de clé, de signature ni de corps.
+
+## 22. Envoi, incertitude et vérification — la règle d'or
+
+| Réponse de SasPay à l'initialisation | Décision du relais | Effet côté Worker |
+|---|---|---|
+| `201` + `id` | `accepted` | `PENDING` |
+| `4xx` **définitif** (`422 invalid_method`, `invalid_customer`, `invalid_country`, `currency_country_mismatch`, et tout autre 4xx **sauf** ci-dessous) | `rejected` | `FAILED` + libération |
+| `403 ip_not_whitelisted`, `403 payout_not_enabled`, `422 wallet_frozen`, `422 no_route_available`, `429`, `5xx` | `unknown` (**problème d'exploitation, pas de la demande**) | reprises ; alerte `payout.provider_blocked` ; argent bloqué |
+| `409` (clé déjà vue) | `unknown` + alerte (ne doit pas arriver : notre clé est stable) | reprises |
+| délai dépassé, coupure, réponse illisible | `unknown` | reprises |
+
+**On ne libère l'argent que dans deux cas :** un rejet **définitif** de l'initialisation (aucun payout n'a été créé) ou un `/verify/` à `FAILED`. Dans tous les autres cas (incertitude), l'argent reste bloqué et on **rejoue le même `orderId`** : la clé d'idempotence fait que SasPay renvoie le payout d'origine au lieu d'en créer un second ; le journal du relais verrouille le reste. Au-delà de 24 h d'incertitude → `REVIEW` (la durée de rétention de l'idempotence côté SasPay n'est pas documentée : on ne s'y fie pas plus longtemps). `settleWithdrawal(id)` (comme `settleDeposit`) est **le seul endroit** qui règle ou libère : webhook, cron et file y passent tous, après `/verify/` via le relais.
+
+**Pourquoi la vérification passe par le relais (W-4).** La clé du Worker est `PAYIN` ; la doc SasPay exige le scope `PAYOUT` ou `BOTH` pour toute route de `/payouts/…`, y compris `verify`. Donner une clé `BOTH` au Worker briserait DF-18. Le Worker demande donc la vérification au relais (`POST /v1/payouts/verify`, signé).
+
+**Webhook.** Les `transaction.success|failed|cancelled` d'un payout arrivent sur `POST /api/webhooks/saspay` (même route, même signature, même file que le dépôt) : le consommateur cherche d'abord un dépôt, puis un retrait par `saspay_payout_id`, et appelle `settleWithdrawal`. **Le webhook n'est qu'un signal.**
+
+## 23. Tâches planifiées
+
+- `*/5 * * * *` : (a) mise en file des retraits `APPROVED` sans envoi récent (outbox) ; (b) vérification des `PENDING` de plus de 3 min ; (c) reprise des `SENDING`/`UNKNOWN` (toutes les 30 min) ; (d) bascule `UNKNOWN > 24 h → REVIEW` ; alertes `withdrawal.stale_held`.
+- `0 3 * * *` : rapprochement quotidien — vérification (via le relais) de tous les retraits non finaux et des finaux des 48 dernières heures ; écart → `REVIEW` + alerte ; invariants I6a.
+
+## 24. Faux SasPay et faux relais
+
+- `tools/fake-saspay` gagne `POST /payouts/initialize/` (clé d'idempotence respectée : même clé + même corps = même réponse ; autre corps = `409`) et `GET /payouts/:id/verify/`. **Numéros magiques sur `recipient.msisdn`** : dernier chiffre `0` succès, `1` échec, `2` solde insuffisant (échec définitif), `9` en attente indéfinie. Pilotage `/_fake/*` : liste blanche d'IP (`ipWhitelisted(false)` → `403 ip_not_whitelisted`), `lostResponse` (le payout est créé mais la réponse est perdue : **le scénario du timeout**), pannes `500`/`429`, statut forcé, webhooks de payout signés.
+- Local : le **vrai relais Go** n'est pas requis pour `npm run dev` ; `tools/fake-saspay` expose un **faux relais** (`/relay/v1/…`, même contrat § 21, mêmes vecteurs de signature) comme le prévoit le doc 14. Le relais Go est testé par ses propres tests (`httptest` + faux SasPay Go) et par les vecteurs partagés ; un test d'intégration Go lance le binaire contre le faux SasPay de Node en CI.
+
+## 25. Critères d'acceptation (→ tests)
+
+1. **Étant donné** 10 000 de solde, **quand** le joueur demande 5 000 avec un bon code, **alors** `HELD`/`APPROVED` selon § 20, `user_cash = 5 000`, `user_withdraw_hold = 5 000`, une seule écriture `withdrawal_hold`.
+2. **Étant donné** un code faux, expiré, ou obtenu pour un autre montant/réseau, **alors** `422`, aucun retrait, aucune écriture ; 5 essais → défi verrouillé.
+3. **Étant donné** la même `Idempotency-Key` rejouée (même corps) ×5 en parallèle, **alors** un seul retrait et un seul blocage ; autre corps → `409 idempotency_conflict`.
+4. **Étant donné** un solde insuffisant, **alors** `422 insufficient_funds` ; **N retraits simultanés** sur un solde insuffisant → aucun solde négatif.
+5. **Étant donné** un montant hors plage, un 3ᵉ retrait ouvert, un plafond journalier atteint, **alors** refus sans effet ; `WITHDRAWALS_PAUSED` → `503`.
+6. **Étant donné** un retrait auto-approuvé, **quand** le relais accepte puis `/verify/` = `SUCCESS`, **alors** `PAID`, `withdrawal_settle` posté une fois, `user_withdraw_hold = 0`, `net_amount`/`fee_amount` enregistrés.
+7. **Étant donné** `/verify/` = `FAILED` (numéro `…1`), **alors** `FAILED` et libération (`user_cash` restitué, une seule `withdrawal_release`).
+8. **Timeout simulé** : le payout est créé chez SasPay mais la réponse est perdue ; **alors** `SENDING`/`UNKNOWN`, argent bloqué, la reprise **ne crée aucun second payout** (le faux SasPay en compte un) et le retrait finit `PAID`.
+9. **Étant donné** un `403 ip_not_whitelisted`, **alors** aucune libération, alerte, retrait repris quand l'IP est autorisée.
+10. **Étant donné** un ordre à signature fausse, à horodatage > 120 s, expiré, d'un pays ou d'un réseau incohérent, au-dessus du plafond d'ordre ou du plafond journalier, **alors** refus par le relais sans appel SasPay (tests Go).
+11. **Étant donné** un `orderId` déjà `accepted` dans le journal du relais (même après redémarrage), **alors** réponse enregistrée, **zéro** appel SasPay.
+12. **Étant donné** un webhook de payout ×5 ou forgé, **alors** un seul règlement / rien ; webhook jamais reçu → réglé par le cron via `/verify/`.
+13. **Étant donné** un retrait `HELD`, **alors** pas d'envoi tant qu'il n'est pas approuvé ; `approve`/`reject` (script) écrivent l'audit avec le nom ; le joueur peut annuler un `HELD`, jamais un `PENDING`.
+14. **Étant donné** `SUCCESS` avec montant net incohérent, **alors** `PAID` + `anomaly` + alerte (jamais de blocage éternel).
+15. **Étant donné** le relais sur le VPS, **alors** un scan de ports externe ne trouve **aucun** port ouvert ; clé `PAYOUT` absente du Worker (test : aucune variable `SASPAY_PAYOUT_KEY` dans `env.ts`/`wrangler.jsonc`).
+16. **Test sandbox de bout en bout** (clés I-11, VPS, IP whitelistée) : `…0` payé, `…1` échec libéré, `…9` en attente — **non validé en sandbox** tant qu'I-11 manque.
+17. Aucun numéro en clair, code OTP, signature, clé ni corps dans les logs d'un parcours complet (Worker **et** relais).
+
+## 26. Décisions à valider (retraits)
+
+| N° | Proposition | Statut |
+|---|---|---|
+| W-1 | Limites : retrait **2 000 à 500 000 XOF** ; **1 000 000 XOF/jour** par joueur ; **2 retraits ouverts** ; 5 demandes/h. (La borne haute suit le palier SasPay de 500 000.) | ⏳ à valider |
+| W-2 | **Frais payés par le joueur** (`DEDUCTED` : il reçoit `montant − frais`) ; estimation « environ » avant, frais réels après. Variante : VinBet absorbe les frais (`ADD_ON`) — demande une écriture comptable de plus. | ⏳ à valider |
+| W-3 | Auto-approbation si ≤ **50 000 XOF**, cumul 24 h ≤ **100 000 XOF**, **et** le joueur a déjà un retrait payé ; sinon approbation manuelle. Seuils en variables du Worker. | ⏳ à valider |
+| W-4 | La vérification d'un payout passe **par le relais** (la clé du Worker n'a pas le scope `PAYOUT`) — précise le doc 17 (« `/payouts/{id}/verify/` côté Worker »). | ⏳ à valider |
+| W-5 | Step-up : **un seul appel de création** qui vérifie le code, avec un code lié au montant et au réseau (affine le « jeton à usage unique » du doc 06 § 6 bis). | ⏳ à valider |
+| W-6 | « Gel 24 h après changement d'appareil » (doc 13) **reporté** (aucun identifiant d'appareil avant L9), remplacé par « jamais d'auto-approbation du 1er retrait ». Exigence de jeu minimal avant retrait : à décider avec la conformité. | ⏳ à valider |
+| W-7 | Approbation manuelle par script (`tools/scripts/withdrawals.mjs`) avec nom de l'approbateur dans l'audit, jusqu'au back-office L8. | ⏳ à valider |
+| W-8 | Le joueur peut **annuler** un retrait tant qu'il n'est pas approuvé (`HELD`). | ⏳ à valider |
+| W-9 | Interrupteur d'urgence `WITHDRAWALS_PAUSED` (pas de nouvelle demande, l'existant continue). | ⏳ à valider |
+
+## 27. Interdits (retraits)
+
+- Ne jamais libérer ni régler sans la certitude du § 22 ; ne jamais décider sur le contenu d'un webhook ; ne jamais appeler le relais ou SasPay dans une transaction SQL ; ne jamais écrire dans `ledger_*` hors `postEntry()`.
+- Ne jamais accepter un bénéficiaire venant du client ; ne jamais payer sans code step-up valable lié au montant et au réseau.
+- Le Worker ne détient **jamais** la clé `PAYOUT` ; le relais n'écoute **jamais** hors `127.0.0.1` et n'expose aucun port public.
+- Ne jamais rejouer un ordre avec une autre `Idempotency-Key` que `withdrawals.id` ; ne jamais créer de second payout pour un même retrait.
+- Ne jamais stocker ni journaliser : code OTP, signature, clés, corps d'ordre, numéro en clair.

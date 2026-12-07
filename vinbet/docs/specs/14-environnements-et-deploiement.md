@@ -88,11 +88,12 @@ Ce fichier s'enrichit **lot par lot** : chaque binding n'apparaît qu'avec le lo
     ],
     "consumers": [
       { "queue": "vinbet-saspay-webhooks", "max_batch_size": 10, "max_retries": 10, "dead_letter_queue": "vinbet-dlq" },
-      { "queue": "vinbet-payout-orders",   "max_batch_size": 1,  "max_retries": 5,  "dead_letter_queue": "vinbet-dlq" }
+      { "queue": "vinbet-payout-orders",   "max_batch_size": 1,  "max_retries": 6,  "dead_letter_queue": "vinbet-dlq" }   // 6 reprises espacées (10 s à 30 min, doc 08 § 16), puis UNKNOWN
     ]
   },
 
   // L0 : limitation de débit de /api/health (30 requêtes / 60 s par IP)
+  // (le dépôt réel liste aussi AUTH/READ/WEBHOOK/DEPOSIT_LIMITER ; L5 ajoute WITHDRAWAL_LIMITER : namespace 1006, 30 req / 60 s par IP)
   "ratelimits": [{ "name": "HEALTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
 
   // L0 (santé), L4 (réconciliation)
@@ -108,7 +109,11 @@ Ce fichier s'enrichit **lot par lot** : chaque binding n'apparaît qu'avec le lo
     "LOG_LEVEL": "debug",
     "SMS_PROVIDER": "fake",
     "SASPAY_BASE_URL": "http://localhost:8788/api/v1",
-    "PAYOUT_RELAY_URL": "http://localhost:8788/relay"
+    "PAYOUT_RELAY_URL": "http://localhost:8788/relay",
+    // L5 : seuils non secrets (doc 08 § 16) ; WITHDRAWALS_PAUSED = interrupteur d'urgence
+    "WITHDRAWAL_AUTO_APPROVE_MAX": "50000",
+    "WITHDRAWAL_AUTO_APPROVE_DAILY_MAX": "100000",
+    "WITHDRAWALS_PAUSED": "false"
   },
 
   "env": {
@@ -227,6 +232,7 @@ Wants=network-online.target
 ExecStart=/usr/local/bin/payout-relay
 EnvironmentFile=/etc/vinbet/payout-relay.env
 DynamicUser=yes
+StateDirectory=vinbet-payout-relay   # journal des ordres (doc 08 § 21), seul dossier inscriptible ; sauvegardé
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -246,7 +252,7 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Access-Client-Secret`, plus l'ordre signé (HMAC, avec expiration). Le relais revérifie la signature, l'expiration, le pays et les plafonds avant d'appeler SasPay. Détail du protocole dans le doc 08 (lot L5).
+Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Access-Client-Secret`, plus l'ordre signé (HMAC, avec expiration). Le relais revérifie la signature, l'expiration, le pays et les plafonds avant d'appeler SasPay. Protocole, contrôles, journal local et réponses : **doc 08 §§ 21 et 22**. En local, le contrat est tenu par un faux relais intégré à `tools/fake-saspay` (`PAYOUT_RELAY_URL=http://localhost:8788/relay`, signature identique) ; le relais Go est testé séparément (tests unitaires, vecteurs de signature partagés, intégration contre le faux SasPay).
 
 ## 9. Critères d'acceptation (fin de L0)
 

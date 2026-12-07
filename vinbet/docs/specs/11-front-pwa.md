@@ -15,6 +15,7 @@
 | `/caisse/depot` | Caisse → Dépôt : montant, réseau, (code), paiement (surface claire, DF-34) | `ACTIVE` | L4 |
 | `/caisse/depot/[id]` | Suivi d'un dépôt (attente, résultat) ; **c'est aussi l'URL de retour** après une redirection SasPay | `ACTIVE` | L4 |
 | `/caisse/retrait` | Caisse → Retrait | `ACTIVE` | L5 |
+| `/caisse/retrait/[id]` | Suivi d'un retrait | `ACTIVE` | L5 |
 
 Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 § 1) : aucune page protégée n'est rendue tant que la session n'est pas connue. Une route inconnue affiche la page « introuvable » (`+error.svelte`) avec un lien vers `/`.
 
@@ -88,8 +89,41 @@ Chargé par `GET /api/deposits/:id` ; 404 → « Dépôt introuvable » + retour
 - Changement d'état annoncé au lecteur d'écran (`aria-live="polite"`), focus déplacé sur le titre de l'état.
 
 ### Points d'entrée
-- `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. Aucun bouton « Retirer » avant L5.
+- `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. « Retirer » arrive avec L5 (§ 2 quinquies).
 - Si le solde vient d'un dépôt crédité, le portefeuille l'affiche déjà (doc 11 § 2 ter) : aucune notification particulière.
+
+## 2 quinquies. Écrans du lot L5 — Caisse → Retrait (à valider)
+
+Surface **claire**, mobile d'abord, mêmes règles que le dépôt (§ 2 quater) : aucun stockage, un `h1` par écran, « ← Retour ». Données : doc 05 § 3 quinquies.
+
+### Retrait `/caisse/retrait`
+1. **Chargement** de `GET /api/withdrawal/options` (+ `GET /api/withdrawals` pour « Mes retraits ») ; `paused` → message « Les retraits sont momentanément suspendus. » et formulaire désactivé.
+2. **Bénéficiaire** (non modifiable, texte, pas un champ) : « Vous recevrez l'argent sur {`beneficiaryMasked`} — le numéro de votre compte. » Aucune saisie de numéro.
+3. **Montant** : même composant `AmountField` que le dépôt, plage = celle du réseau choisi, **plafonnée au solde disponible** (« Disponible : 12 500 FCFA ») ; raccourcis 2 000 · 5 000 · 10 000 · 25 000 · tout le solde (« Tout retirer » si dans la plage).
+4. **Réseau** : boutons radio comme le dépôt (nom de l'opérateur, jamais déduit du numéro) ; Niger présélectionné (un seul).
+5. **Frais** : ligne « Frais estimés : environ {x} FCFA — vous recevrez environ {montant − x} FCFA. Le montant exact est confirmé après l'envoi. » (calculée depuis `feeEstimate`, libellé « environ » obligatoire ; ligne absente si `feeEstimate` est `null`).
+6. **Étape 1 — « Recevoir le code »** (valide le formulaire, appelle `POST /api/withdrawals/otp`) → affiche « Un code vient d'être envoyé au {`beneficiaryMasked`}. », champ « Code de confirmation » (`inputmode="numeric"`, `autocomplete="one-time-code"`, 6 chiffres), compte à rebours de renvoi (`resendAvailableAt`), lien « Modifier le montant » (qui annule l'étape et invalide le code). Modifier le montant ou le réseau **remet à l'étape 1**.
+7. **Étape 2 — « Retirer {montant} FCFA »** → `POST /api/withdrawals` (`Idempotency-Key` en mémoire, renouvelée après un envoi réussi) puis navigation `replace` vers `/caisse/retrait/{id}`. Le code n'est jamais conservé : champ vidé après envoi, succès ou échec.
+8. **Erreurs** : message du catalogue sous le formulaire (`role="alert"`, focus) ; `otp_invalid` affiche les essais restants ; `otp_locked`/`otp_expired` ramènent à l'étape 1 ; `insufficient_funds` rafraîchit le solde affiché.
+9. **« Mes retraits »** : liste des 20 derniers (date, montant, réseau, libellé de `phase`) avec lien vers le suivi.
+
+### Suivi `/caisse/retrait/[id]`
+Chargé par `GET /api/withdrawals/:id` ; 404 → « Retrait introuvable ». Selon `phase` :
+
+| `phase` | Affichage |
+|---|---|
+| `awaiting_approval` | Titre « Retrait en cours de vérification », « Nous vérifions votre demande de {montant} FCFA. Cela peut prendre quelques heures. L'argent est mis de côté sur votre compte. » + bouton **« Annuler ce retrait »** (confirmation) → `POST …/cancel`. |
+| `sending` | Titre « Envoi en cours », « {montant} FCFA sont en cours d'envoi vers {`beneficiaryMasked`}. », indicateur d'attente (`role="status"`, fixe si `prefers-reduced-motion`). Aucun bouton d'annulation. |
+| `paid` | « Retrait envoyé : {net} FCFA reçus sur {`beneficiaryMasked`} », « Frais : {fee} FCFA » si `fee > 0`, « Nouveau solde » **relu** par `GET /api/wallet`, bouton « Voir le portefeuille ». |
+| `returned` | « Ce retrait n'a pas abouti. Vos {montant} FCFA ont été remis sur votre solde. » + « Faire un nouveau retrait ». Aucune cause détaillée. |
+| `review` | « Votre retrait est en cours de vérification. Contactez le support si votre solde n'évolue pas. » (texte fixe) |
+
+- **Interrogation** : `GET` toutes les **5 s** pendant 2 minutes, puis toutes les **30 s**, tant que `phase` ∈ {`awaiting_approval`, `sending`} ; arrêt aux états finaux, à la navigation ou onglet caché. Aucune route `refresh` (aucun appel du joueur au relais) : le serveur règle par webhook et cron.
+- Changement de phase annoncé (`aria-live="polite"`), focus sur le titre.
+
+### Points d'entrée
+- `/portefeuille` : bouton **« Retirer »** (à côté de « Déposer ») → `/caisse/retrait` ; la ligne « En cours de retrait : … » existe déjà (doc 11 § 2 ter). Sans solde (0), le bouton reste visible et l'écran explique « Aucun montant disponible ».
+- Les libellés `withdrawal_hold` « Retrait demandé » / `withdrawal_release` « Retrait remboursé » de l'historique existent déjà (L3).
 
 ## 3. Composants (`apps/web/src/lib/components/`)
 

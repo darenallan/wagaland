@@ -88,9 +88,14 @@ interface SmsProvider {
 - À la vérification réussie, la session présentée par le navigateur (cookie) est révoquée avec `revoked_reason='rotated'`.
 - Un compte `SUSPENDED` consomme le code (défi `VERIFIED`), n'obtient aucune session et écrit `auth.login_refused` dans l'audit.
 
-## 6 bis. Step-up OTP (spécifié ici, livré en L5)
+## 6 bis. Step-up OTP (livré en L5 — raffiné le 7/12/2026, à valider)
 
-`otp_challenges.purpose` vaudra `auth` (L1) puis `withdrawal` (L5). Un step-up exige une session valide, envoie le code **au numéro vérifié du compte** (jamais saisi) et produit un jeton à usage unique valable 5 min, lié à l'intention de retrait. Mêmes quotas, mêmes essais. Hors périmètre L1.
+`otp_challenges.purpose` vaut `auth` (L1) ou `withdrawal` (L5). Un step-up exige une session `ACTIVE` et envoie le code **au numéro vérifié du compte** (jamais saisi). **Raffinement par rapport à la première version (« jeton à usage unique ») :** il n'y a pas de jeton intermédiaire ; le défi est **lié au joueur et à l'intention** (`user_id`, `intent_hash = sha256('withdrawal|<network>|<amount>')`, doc 04 § 2 quinquies) et le code est **vérifié dans la requête de création du retrait**, dans la même transaction que le blocage des fonds (doc 08 § 19). Un code valable pour 5 000 ne sert donc pas pour 50 000, ni pour un autre réseau, ni une seconde fois.
+
+- Mêmes quotas que l'auth : code à 6 chiffres, validité **5 min**, **5 essais**, HMAC avec `OTP_PEPPER`, jamais de code en clair en base ni dans les logs.
+- **Délais progressifs comptés séparément** par usage (`purpose`) : se connecter puis retirer dans la minute est possible ; plafond d'envois par numéro **et** par IP hachée identiques à l'auth, comptés sur l'usage `withdrawal`.
+- Un nouvel envoi remplace (`SUPERSEDED`) le défi `withdrawal` précédent du même numéro. Le texte du SMS précise l'usage (« Code VinBet pour votre retrait : … ») et ne contient jamais le montant.
+- Pas de Turnstile (la session suffit) ; le quota `AUTH_LIMITER` par IP s'applique.
 
 ## 7. Comptes
 

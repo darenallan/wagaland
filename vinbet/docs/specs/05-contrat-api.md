@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *à valider*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -24,6 +24,12 @@
 | `GET /api/deposits/:id` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `POST /api/deposits/:id/refresh` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 60 req / 60 s (`DEPOSIT_LIMITER`) ; serveur : 1 appel / 5 s / dépôt |
 | `POST /api/deposits/:id/confirm-otp` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 60 req / 60 s (`DEPOSIT_LIMITER`) + 3 essais par dépôt (base) |
+| `GET /api/withdrawal/options` | session `ACTIVE` | L5 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
+| `POST /api/withdrawals/otp` | session `ACTIVE` | L5 | `no-store` | 20 req / 60 s (`AUTH_LIMITER`) + délais progressifs du doc 06 (usage `withdrawal`) |
+| `POST /api/withdrawals` | session `ACTIVE` | L5 | `no-store` | 30 req / 60 s (`WITHDRAWAL_LIMITER`) + 5 demandes/h par joueur (base) |
+| `GET /api/withdrawals` | session `ACTIVE` | L5 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/withdrawals/:id` | session `ACTIVE` (propriétaire) | L5 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
+| `POST /api/withdrawals/:id/cancel` | session `ACTIVE` (propriétaire) | L5 | `no-store` | 30 req / 60 s (`WITHDRAWAL_LIMITER`) |
 | `POST /api/webhooks/saspay` | **signature HMAC** (pas de session, pas d'`Origin`) | L4 | `no-store` | 600 req / 60 s par IP |
 | `GET /api/_dev/last-otp` | **`APP_ENV=local` seulement** | L1 | `no-store` | — |
 
@@ -202,6 +208,45 @@ Appelé par SasPay seulement : **aucune** session, **aucune** vérification d'`O
 - `401 webhook_signature_invalid` : en-tête absent ou mal formé, horodatage à plus de 300 s, signature fausse. Corps générique, **rien** n'est écrit ni mis en file.
 - `413 payload_too_large` · `500` (mise en file impossible : SasPay réessaiera).
 
+## 3 quinquies. Retraits (L5) — à valider
+
+Règles métier, états, relais : **doc 08 §§ 16 à 27**. Accès `withDb` → `requireSession` → `requireActive`. `no-store`, jamais d'`ETag`. Un retrait n'est visible que de son propriétaire (`404 withdrawal_not_found` identique à un id inconnu). **Aucune route n'accepte de bénéficiaire** (DF-23).
+
+```jsonc
+// WithdrawalOptions
+{ "country": "BF", "currency": "XOF", "min": 2000, "max": 500000, "available": 12500,
+  "beneficiaryMasked": "+226•••••456",     // numéro vérifié du compte, masqué
+  "paused": false,                         // true : WITHDRAWALS_PAUSED, aucune nouvelle demande
+  "networks": [ { "code": "orange_bf", "name": "Orange Money", "min": 2000, "max": 500000,
+                  "feeEstimate": { "percent": 1.8, "min": 0, "cap": 5000 } } ] }   // estimation « environ » (doc 08 § 17) ; null si inconnue
+
+// Withdrawal — montants en entiers XOF
+{ "id": "…uuid…", "network": "orange_bf", "amount": 5000, "beneficiaryMasked": "+226•••••456",
+  "status": "PENDING",   // HELD | APPROVED | SENDING | PENDING | UNKNOWN | PAID | FAILED | REJECTED | CANCELLED | REVIEW
+  "phase": "sending",    // awaiting_approval | sending | paid | returned | review  (regroupe les états, § ci-dessous)
+  "canCancel": false,    // true seulement en HELD
+  "net": null, "fee": null,              // après PAID : ce que le bénéficiaire reçoit et les frais (entiers)
+  "createdAt": "…", "paidAt": null }
+```
+
+- `phase` : `awaiting_approval` (`HELD`) · `sending` (`APPROVED`, `SENDING`, `PENDING`, `UNKNOWN`) · `paid` (`PAID`) · `returned` (`FAILED`, `REJECTED`, `CANCELLED` : l'argent est revenu dans le solde) · `review` (`REVIEW`). Le front ne lit que `phase` pour ses textes ; il n'expose **aucun motif** ni détail du relais.
+
+### `GET /api/withdrawal/options`
+`200 WithdrawalOptions` · `401` · `403 profile_incomplete`.
+
+### `POST /api/withdrawals/otp`
+Corps (`v.strictObject`) : `{ "amount": 5000, "network": "orange_bf" }`. Valide (réseau proposé, plage, solde ≥ montant, plafonds du doc 08 § 16) puis envoie le code **au numéro vérifié du compte**. `200 { "challengeId": "…", "resendAvailableAt": "…", "expiresAt": "…" }` · `422 amount_out_of_range` / `network_unavailable` / `insufficient_funds` · `409 too_many_open_withdrawals` · `429 otp_resend_too_soon` / `otp_rate_limited` · `503 sms_unavailable` / `withdrawals_paused`. Un nouvel envoi remplace le défi précédent.
+
+### `POST /api/withdrawals`
+En-tête **obligatoire** `Idempotency-Key` (UUID). Corps : `{ "amount": 5000, "network": "orange_bf", "challengeId": "…", "code": "123456" }`.
+`201 Withdrawal` (rejeu de la même clé et du même corps : `200` avec le même retrait) · `400 validation_failed` · `401` · `403 profile_incomplete` · `409 idempotency_conflict` / `too_many_open_withdrawals` · `422 otp_invalid` (avec les essais restants) / `otp_expired` / `amount_out_of_range` / `network_unavailable` / `insufficient_funds` · `429 otp_locked` / `rate_limited` · `503 withdrawals_paused`. Un code faux **ne crée rien**.
+
+### `GET /api/withdrawals` · `GET /api/withdrawals/:id`
+`200 { items: Withdrawal[], nextCursor }` (20 derniers, plus récents d'abord) · `200 Withdrawal` · `404 withdrawal_not_found`. Lecture seule : aucun appel au relais.
+
+### `POST /api/withdrawals/:id/cancel`
+Corps vide. Seulement `HELD` : libère l'argent, `200 Withdrawal` (`CANCELLED`). Autre état → `409 withdrawal_not_cancellable`. Rejeu sur un retrait déjà annulé → `200` (idempotent).
+
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 
 | Code | Statut | Message (français, affichable) |
@@ -231,6 +276,10 @@ Appelé par SasPay seulement : **aucune** session, **aucune** vérification d'`O
 | `otp_not_applicable` | 409 | « Aucun code n'est attendu pour ce dépôt. » *(L4)* |
 | `otp_attempts_exceeded` | 409 | « Trop d'essais pour ce dépôt. Faites un nouveau dépôt. » *(L4)* |
 | `otp_confirmation_failed` | 422 | « Code incorrect ou expiré. » *(L4)* |
+| `too_many_open_withdrawals` | 409 | « Vous avez déjà des retraits en cours. Attendez leur résultat. » *(L5)* |
+| `withdrawal_not_found` | 404 | « Retrait introuvable. » *(L5)* |
+| `withdrawal_not_cancellable` | 409 | « Ce retrait ne peut plus être annulé. » *(L5)* |
+| `withdrawals_paused` | 503 | « Les retraits sont momentanément suspendus. Réessayez plus tard. » *(L5)* |
 | `webhook_signature_invalid` | 401 | « Requête non authentifiée. » *(L4 ; webhook seulement)* |
 
 Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucun détail technique.
@@ -268,6 +317,8 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 27. *(L4)* **Étant donné** un dépôt d'un autre joueur, un id inconnu ou `../x`, **alors** `GET`, `refresh`, `confirm-otp` → `404 deposit_not_found` identique ; sans session `401` ; `PENDING_PROFILE` → `403 profile_incomplete`.
 28. *(L4)* **Étant donné** le webhook, **alors** les cas 2 et 3 du doc 08 § 12 : signature valide ×5 → un crédit ; signature fausse, en-tête manquant, horodatage à 301 s → `401` sans effet ; sans en-tête `Origin` la requête n'est **pas** refusée.
 29. *(L4)* **Étant donné** chaque réponse du § 3 quater, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payment_id`, ni `request_hash`, ni numéro en clair, ni clé) et porte `X-Request-Id` et `no-store`.
+30. *(L5)* **Étant donné** chaque réponse du § 3 quinquies, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payout_id`, ni `request_hash`, ni `reason`, ni `anomaly`, ni numéro en clair) et porte `X-Request-Id` et `no-store`.
+31. *(L5)* **Étant donné** un corps de `POST /api/withdrawals` ou `/otp` contenant `phone`, `beneficiary`, `msisdn` ou tout champ inconnu, **alors** `400 validation_failed` (aucun bénéficiaire n'est acceptable).
 
 ## 6. Interdits
 

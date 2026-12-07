@@ -82,7 +82,7 @@ Critères de sortie :
 
 **Objectif :** retirer vers son numéro vérifié, avec blocage des fonds, approbation et payout via le relais à IP fixe.
 
-Périmètre : table `withdrawals` ; step-up OTP ; `POST /api/withdrawals`, `GET /api/withdrawals/:id` ; règles d'auto-approbation (seuils paramétrables) et état `APPROVED` en attente si besoin d'une validation manuelle (validée par script ou SQL contrôlé jusqu'au back-office L8) ; ordre signé → file → relais ; relais Go complet (vérification de l'ordre, plafonds, appel `POST /payouts/initialize/` avec `Idempotency-Key`) ; gestion des états `UNKNOWN` ; `/payouts/{id}/verify/` côté Worker ; déploiement du VPS (doc 14 § 8) ; écrans Caisse → Retrait.
+Périmètre : table `withdrawals` ; step-up OTP ; `POST /api/withdrawals`, `GET /api/withdrawals/:id` ; règles d'auto-approbation (seuils paramétrables) et état `APPROVED` en attente si besoin d'une validation manuelle (validée par script ou SQL contrôlé jusqu'au back-office L8) ; ordre signé → file → relais ; relais Go complet (vérification de l'ordre, plafonds, appel `POST /payouts/initialize/` avec `Idempotency-Key`) ; gestion des états `UNKNOWN` ; `/payouts/{id}/verify/` demandé **par le relais** (la clé du Worker n'a pas le scope `PAYOUT`, doc 08 § 22, décision W-4) ; déploiement du VPS (doc 14 § 8) ; écrans Caisse → Retrait.
 
 Critères de sortie : timeout simulé à l'appel du payout → aucun double payout ; payout `FAILED` → fonds libérés ; ordre falsifié ou expiré refusé par le relais ; le relais n'expose aucun port public (vérifié par scan) ; test sandbox de bout en bout.
 

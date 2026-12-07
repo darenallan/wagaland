@@ -124,10 +124,12 @@ test('utilisateur neuf : 0 FCFA, historique vide, bouton Déposer seulement', as
   await expect(page.getByText('0 FCFA', { exact: true })).toBeVisible();
   await expect(page.getByText('Aucune opération pour le moment.')).toBeVisible();
   await expect(page.getByText(/En cours de retrait/)).toHaveCount(0);
-  // L4 : « Déposer » existe ; aucun « Retirer » avant L5.
+  // L4 : « Déposer » ; L5 : « Retirer » (lien vers la caisse de retrait).
   await expect(page.getByRole('link', { name: 'Déposer' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /retir/i })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /retir/i })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Retirer' })).toHaveAttribute(
+    'href',
+    '/caisse/retrait',
+  );
   expect(problems).toEqual([]);
 });
 

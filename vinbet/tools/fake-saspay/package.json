@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./core": "./src/core.ts"
+    "./core": "./src/core.ts",
+    "./relay": "./src/relay.ts"
   },
   "scripts": {
     "start": "node src/server.ts",

@@ -7,8 +7,10 @@ import { COUNTRIES, type CountryCode } from '@vinbet/shared/countries';
  */
 
 export interface FakeSaspayOptions {
-  /** Clé acceptée en `Authorization: Bearer`. */
+  /** Clé PAYIN acceptée en `Authorization: Bearer` (routes d'encaissement). */
   readonly apiKey?: string;
+  /** Clé PAYOUT (routes `/payouts/*` uniquement) : distincte, comme chez SasPay (doc 08 § 16). */
+  readonly payoutApiKey?: string;
   readonly webhookSecret: string;
   /** `flat` (corps direct) ou `wrapped` (`{ success, data, code }`) : l'adaptateur doit accepter les deux. */
   readonly envelope?: 'flat' | 'wrapped';
@@ -47,6 +49,10 @@ export interface FakePayment {
   currency: string;
   flowDirection: string;
   externalReference: string;
+  /** Payout seulement : `Idempotency-Key` de l'appel d'initialisation (notre id de retrait). */
+  idempotencyKey?: string;
+  /** Payout seulement : `metadata.withdrawal_id` reçu. */
+  withdrawalId?: string | null;
 }
 
 interface CheckoutSession {
@@ -86,6 +92,18 @@ export interface StatusPatch {
 
 export const FAKE_OTP_CODE = '123456';
 export const FAKE_DEFAULT_API_KEY = 'sk_test_fake_local_only';
+export const FAKE_DEFAULT_PAYOUT_KEY = 'sk_test_fake_payout_local_only';
+
+/** Refus forcé de la prochaine initialisation de payout (pilotage : `failNextPayout`). */
+export interface PayoutFailure {
+  readonly status: number;
+  readonly code: string;
+}
+
+/** Frais factices d'un payout : 1 % arrondi à l'inférieur (payés par le joueur, `DEDUCTED`). */
+export function fakePayoutFee(amount: number): number {
+  return Math.floor(amount / 100);
+}
 
 const encoder = new TextEncoder();
 
@@ -136,12 +154,19 @@ export interface FakeSaspay {
     payments(): readonly FakePayment[];
     /** Corps reçus par `POST /payments/softpay/` (tests : l'OTP, le téléphone, le montant…). */
     softpayBodies(): readonly unknown[];
+    /** Payouts créés (un par `Idempotency-Key` : un rejeu ne crée jamais de second payout). */
+    payouts(): readonly FakePayment[];
+    /** Corps reçus par `POST /payouts/initialize/` (tous les appels, rejeux compris). */
+    payoutBodies(): readonly unknown[];
+    /** Les prochaines initialisations de payout répondent ce statut/code (rien n'est créé). */
+    failNextPayout(failure: PayoutFailure, count?: number): void;
     reset(): void;
   };
 }
 
 export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
   const apiKey = options.apiKey ?? FAKE_DEFAULT_API_KEY;
+  const payoutApiKey = options.payoutApiKey ?? FAKE_DEFAULT_PAYOUT_KEY;
   const envelope = options.envelope ?? 'flat';
   const publicBase = (options.publicBaseUrl ?? 'http://localhost:8788').replace(/\/+$/, '');
   const now = options.now ?? Date.now;
@@ -153,6 +178,8 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
   let bodies: unknown[] = [];
   let silenced = false;
   let failures: FailMode[] = [];
+  let payoutBodies: unknown[] = [];
+  let payoutFailures: PayoutFailure[] = [];
 
   function ok(data: unknown, status = 200): Response {
     return Response.json(envelope === 'wrapped' ? { success: true, data, code: status } : data, {
@@ -362,6 +389,123 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
     return Response.json(stored.body, { status: 201 });
   }
 
+  // --- Payouts (doc 08 § 16) : clé PAYOUT, `Idempotency-Key`, chiffre magique du bénéficiaire ---
+  // 0 : succès · 1 : échec côté réseau (FAILED) · 2 : refus définitif à l'initialisation (solde) · 9 : PENDING sans fin.
+  async function payoutInitialize(request: Request): Promise<Response> {
+    const { text, json } = await readJson(request);
+    payoutBodies.push(json ?? text);
+    const forced = payoutFailures.shift();
+    if (forced !== undefined) return fail(forced.status, forced.code, 'Échec simulé');
+    if (json === null) return fail(400, 'invalid_json', 'JSON invalide');
+    const key = request.headers.get('Idempotency-Key');
+    if (key === null || key === '')
+      return fail(422, 'idempotency_key_required', 'Idempotency-Key requise');
+    const bodyHash = await sha256Hex(text);
+    const previous = idempotency.get(`payout:${key}`);
+    if (previous !== undefined) {
+      if (previous.bodyHash !== bodyHash)
+        return fail(409, 'idempotency_conflict', 'Corps différent pour la même clé');
+      return Response.json(previous.body, { status: previous.status });
+    }
+
+    const recipient = (
+      typeof json.recipient === 'object' && json.recipient !== null ? json.recipient : {}
+    ) as Record<string, unknown>;
+    const customer = (
+      typeof json.customer === 'object' && json.customer !== null ? json.customer : {}
+    ) as Record<string, unknown>;
+    const country = str(json.country);
+    const network = str(json.method);
+    const msisdn = str(recipient.msisdn);
+    const amountText = str(json.amount);
+    if (
+      country === null ||
+      network === null ||
+      msisdn === null ||
+      amountText === null ||
+      !/^\d+\.\d{2}$/.test(amountText) ||
+      json.currency !== 'XOF' ||
+      json.fee_charge_mode !== 'DEDUCTED' ||
+      str(customer.email) === null
+    ) {
+      return fail(422, 'validation_error', 'Corps invalide');
+    }
+    const entry = NETWORKS.find(
+      (n) => n.country === (country as CountryCode) && n.code === network,
+    );
+    if (entry === undefined) return fail(422, 'invalid_method', 'Réseau inconnu pour ce pays');
+
+    if (msisdn.endsWith('2')) {
+      // Refus définitif : aucun payout n'existe ; la réponse est mémorisée comme toute réponse idempotente.
+      const rejected = {
+        bodyHash,
+        status: 422,
+        body:
+          envelope === 'wrapped'
+            ? {
+                success: false,
+                error: { message: 'Solde insuffisant', code: 'insufficient_balance' },
+                code: 422,
+              }
+            : { code: 'insufficient_balance', message: 'Solde insuffisant' },
+      };
+      idempotency.set(`payout:${key}`, rejected);
+      return Response.json(rejected.body, { status: 422 });
+    }
+
+    const amount = Number(amountText.split('.')[0]);
+    const fee = fakePayoutFee(amount);
+    const id = crypto.randomUUID();
+    const metadata =
+      typeof json.metadata === 'object' && json.metadata !== null
+        ? (json.metadata as Record<string, unknown>)
+        : {};
+    const p: FakePayment = {
+      id,
+      network,
+      country,
+      phone: msisdn,
+      amount,
+      status: 'PENDING',
+      decided: false,
+      needsOtp: false,
+      otpConfirmed: false,
+      awaitingPayer: false,
+      returnUrl: '',
+      depositId: null,
+      createdAt: new Date(now()).toISOString(),
+      requestedAmount: amountText,
+      netAmount: `${String(amount - fee)}.00`,
+      debitedAmount: amountText,
+      currency: 'XOF',
+      flowDirection: 'OUTBOUND',
+      externalReference: `FAKE-${id.slice(0, 8)}`,
+      idempotencyKey: key,
+      withdrawalId: str(metadata.withdrawal_id),
+    };
+    payments.set(id, p);
+    const view = { ...paymentView(p), fee_charge_mode: 'DEDUCTED' };
+    const stored = {
+      bodyHash,
+      status: 201,
+      body: envelope === 'wrapped' ? { success: true, data: view, code: 201 } : view,
+    };
+    idempotency.set(`payout:${key}`, stored);
+    scheduleAuto(p);
+
+    // « timeout » : le payout EXISTE mais la réponse ne vient jamais (le cas dangereux du doc 08 § 22).
+    const mode = pendingFailure();
+    if (mode === 'timeout') return hang(request.signal);
+    return Response.json(stored.body, { status: 201 });
+  }
+
+  function payoutVerify(id: string): Response {
+    const p = payments.get(id);
+    if (p?.flowDirection !== 'OUTBOUND') return fail(404, 'not_found', 'Payout introuvable');
+    decide(p);
+    return ok(paymentView(p));
+  }
+
   function verify(id: string): Response {
     const p = payments.get(id);
     if (p === undefined) return fail(404, 'not_found', 'Paiement introuvable');
@@ -459,6 +603,24 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
               : null,
           tiers: [{ min_amount: '1000.00', max_amount: '2000000.00' }],
         },
+        // Frais de payout du faux : 1 % retiré du montant (cf. `fakePayoutFee`).
+        payout: {
+          available: true,
+          otp_required: false,
+          otp_instructions: '',
+          tiers: [
+            {
+              min_amount: '0.00',
+              max_amount: '1000000.00',
+              currency: 'XOF',
+              percent: '1.000',
+              fixed: '0.00',
+              floor_amount: null,
+              cap_amount: null,
+              fee_charge_mode: 'DEDUCTED',
+            },
+          ],
+        },
       })),
     );
   }
@@ -555,7 +717,9 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
     }
 
     if (!path.startsWith('/api/v1/')) return fail(404, 'not_found', 'Route inconnue');
-    if (request.headers.get('Authorization') !== `Bearer ${apiKey}`) {
+    // Deux clés étanches : PAYIN pour tout sauf `/payouts/*`, PAYOUT pour `/payouts/*` seulement.
+    const expectedKey = path.startsWith('/api/v1/payouts/') ? payoutApiKey : apiKey;
+    if (request.headers.get('Authorization') !== `Bearer ${expectedKey}`) {
       return fail(401, 'authentication_failed', 'Clé invalide');
     }
 
@@ -570,6 +734,9 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
     }
 
     const route = path.slice('/api/v1'.length);
+    if (method === 'POST' && route === '/payouts/initialize/') return payoutInitialize(request);
+    const payoutVerifyMatch = /^\/payouts\/([0-9a-f-]{36})\/verify\/$/.exec(route);
+    if (method === 'GET' && payoutVerifyMatch) return payoutVerify(payoutVerifyMatch[1] ?? '');
     if (method === 'GET' && route === '/networks/') return networks();
     if (method === 'GET' && route === '/pricing/my-rates/') return myRates();
     if (method === 'POST' && route === '/payments/softpay/') return softpay(request);
@@ -620,6 +787,15 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
     softpayBodies(): readonly unknown[] {
       return bodies;
     },
+    payouts(): readonly FakePayment[] {
+      return [...payments.values()].filter((p) => p.flowDirection === 'OUTBOUND');
+    },
+    payoutBodies(): readonly unknown[] {
+      return payoutBodies;
+    },
+    failNextPayout(failure: PayoutFailure, count = 1): void {
+      for (let i = 0; i < count; i += 1) payoutFailures.push(failure);
+    },
     reset(): void {
       payments = new Map();
       sessions = new Map();
@@ -627,6 +803,8 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
       bodies = [];
       silenced = false;
       failures = [];
+      payoutBodies = [];
+      payoutFailures = [];
     },
   };
 
@@ -660,6 +838,16 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
         control.failNext(mode, typeof body.count === 'number' ? body.count : 1);
         return Response.json({ queued: failures.length });
       }
+      case '/_fake/fail-next-payout': {
+        const status = typeof body.status === 'number' ? body.status : null;
+        const code = str(body.code);
+        if (status === null || code === null)
+          return Response.json({ error: 'status (nombre) et code requis' }, { status: 400 });
+        control.failNextPayout({ status, code }, typeof body.count === 'number' ? body.count : 1);
+        return Response.json({ queued: payoutFailures.length });
+      }
+      case '/_fake/payouts':
+        return Response.json({ payouts: control.payouts() });
       case '/_fake/set-status': {
         const paymentId = str(body.paymentId);
         if (paymentId === null)

@@ -12,7 +12,8 @@
     "./limits": "./src/limits.ts",
     "./money": "./src/money.ts",
     "./phone": "./src/phone.ts",
-    "./schemas": "./src/schemas/index.ts"
+    "./schemas": "./src/schemas/index.ts",
+    "./test-vectors/payout-order.json": "./test-vectors/payout-order.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

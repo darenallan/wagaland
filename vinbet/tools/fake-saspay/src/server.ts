@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { createFakeSaspay, FAKE_DEFAULT_API_KEY } from './core.ts';
+import { createFakeSaspay, FAKE_DEFAULT_API_KEY, FAKE_DEFAULT_PAYOUT_KEY } from './core.ts';
+import { createFakeRelay } from './relay.ts';
 
 /**
  * Serveur du faux SasPay (doc 08 § 10). Local uniquement : refuse de démarrer si `APP_ENV` n'est pas `local`
@@ -18,12 +19,24 @@ const webhookSecret = process.env.FAKE_SASPAY_WEBHOOK_SECRET ?? 'whsec_fake_loca
 
 const fake = createFakeSaspay({
   apiKey: process.env.FAKE_SASPAY_API_KEY ?? FAKE_DEFAULT_API_KEY,
+  payoutApiKey: process.env.FAKE_SASPAY_PAYOUT_API_KEY ?? FAKE_DEFAULT_PAYOUT_KEY,
   webhookSecret,
   envelope,
   publicBaseUrl: `http://localhost:${String(port)}`,
   autoCompleteMs: Number(process.env.FAKE_SASPAY_AUTO_COMPLETE_MS ?? '1500'),
   deliver: async (request) =>
     fetch(webhookUrl, { method: 'POST', headers: request.headers, body: await request.text() }),
+});
+
+const payoutKey = process.env.FAKE_SASPAY_PAYOUT_API_KEY ?? FAKE_DEFAULT_PAYOUT_KEY;
+
+// Faux relais de payout (même contrat que le relais Go), monté sous `/relay` : le Worker local l'appelle
+// comme il appellerait le relais réel, derrière Cloudflare Access (en-têtes factices).
+const relay = createFakeRelay({
+  hmacKey: process.env.PAYOUT_ORDER_HMAC_KEY ?? 'dev-payout-order-key-local-only-0123456789abcdef',
+  payoutApiKey: payoutKey,
+  saspay: (request) => fake.handle(request),
+  saspayBase: `http://localhost:${String(port)}/api/v1`,
 });
 
 const server = createServer((req, res) => {
@@ -45,7 +58,8 @@ const server = createServer((req, res) => {
       signal: controller.signal,
       ...(body.length > 0 && req.method !== 'GET' && req.method !== 'HEAD' ? { body } : {}),
     });
-    fake
+    const target = (req.url ?? '/').startsWith('/relay/') ? relay : fake;
+    target
       .handle(request)
       .then(async (response) => {
         res.writeHead(response.status, Object.fromEntries(response.headers));

@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — ⏳ en attente de validation)**. Les tables des autres lots (`deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**. Les tables des autres lots (`deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -189,7 +189,7 @@ Tous les jeux démarrent en `coming_soon`. Les textes ci-dessus sont des **place
 
 Règles d'usage : aucune donnée personnelle dans `games` ; aucune suppression de ligne (on passe en `hidden`) ; `slug` jamais modifié après mise en ligne (il fait partie des URL).
 
-## 2 ter. Migration `20261206150000_ledger.sql` (L3) — ⏳ en attente de validation
+## 2 ter. Migration `20261206150000_ledger.sql` (L3) — validée et livrée
 
 Grand livre en partie double, ajout seul (DF-30). Règles métier et écritures exactes : **doc 07**. Ici : le schéma et les garanties portées par la base. Convention de signe : une ligne positive augmente le solde du compte, une ligne négative le diminue.
 

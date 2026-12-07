@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 ⏳ en attente de validation** (complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -41,7 +41,7 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 ### Mémoire et cache côté client
 - Le catalogue est lu via le cache HTTP du navigateur (`Cache-Control: public, max-age=30` + `ETag`). Le client API accepte une option `cache` par appel : `default` **uniquement** pour `GET /api/games*`, `no-store` partout ailleurs (DF-32). Aucun stockage dans `localStorage`/`sessionStorage`.
 
-## 2 ter. Écran du lot L3 — ⏳ en attente de validation
+## 2 ter. Écran du lot L3 — validé et livré
 
 ### Portefeuille `/portefeuille`
 - Données : `GET /api/wallet` et `GET /api/wallet/transactions` (doc 05 § 3 ter), chargées **en parallèle** à chaque visite. Aucun stockage : le solde vit uniquement dans l'état du composant (DF-32), il disparaît à la déconnexion et à la navigation. Client API en `no-store` (défaut).

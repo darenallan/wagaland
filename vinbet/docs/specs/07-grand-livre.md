@@ -1,6 +1,6 @@
 # 07 — Grand livre
 
-> **Statut :** ⏳ **rédigé le 6/12/2026 — en attente de validation du porteur du projet** (aucun code de L3 avant sa réponse) · **Lot :** L3 · **Prérequis :** docs 01 (DF-06, DF-30, DF-32), 02 § 4, 04 § 2 ter, 05 § 3 ter, 13, 14 § 5.
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (les 8 décisions du § 12) · **implémenté en L3 le 7/12/2026** (§ 13) · **Lot :** L3 · **Prérequis :** docs 01 (DF-06, DF-30, DF-32), 02 § 4, 04 § 2 ter, 05 § 3 ter, 13, 14 § 5.
 > **Principe :** des soldes qui ne mentent jamais. Toute variation d'un solde est une **écriture** en partie double, ajoutée une fois pour toutes, qui ne se modifie ni ne se supprime. Un solde n'est jamais « calculé » par le front, ni écrit directement par une route.
 
 ## 1. Vocabulaire et conventions
@@ -145,7 +145,7 @@ En plus des triggers (valables pour tout rôle) : `REVOKE UPDATE, DELETE, TRUNCA
 
 Aucune dépendance npm nouvelle.
 
-## 12. Décisions à valider par le porteur du projet
+## 12. Décisions validées par le porteur du projet (6/12/2026)
 
 | # | Décision proposée | Alternative écartée |
 |---|---|---|
@@ -157,4 +157,13 @@ Aucune dépendance npm nouvelle.
 | 6 | Garde-fou : une ligne ≤ 10¹² XOF. **Aucun minimum ni maximum métier** ici : dépôt et retrait en L4/L5 (doc 08), mise et gain en L6 (doc 09) | Plafonds dans le grand livre |
 | 7 | Écran Portefeuille : solde + historique, **sans boutons de caisse** (L4/L5) ; l'accueil n'affiche qu'un lien, pas le solde | Solde affiché dans l'en-tête de l'accueil |
 | 8 | Tests de propriétés avec un **générateur à graine maison**, sans bibliothèque supplémentaire | Ajouter `fast-check` |
+
+## 13. Ce qui a réellement été fait (L3, 7/12/2026)
+
+- **Conforme au doc**, sans écart de fond : migration `20261206150000_ledger.sql` (identique au doc 04 § 2 ter), `postEntry()` (`modules/wallet/post-entry.ts`), 8 builders purs (`operations.ts`), `invariants.ts`, `GET /api/wallet` et `/transactions`, écran `/portefeuille`.
+- **`check:invariants`** : le script Node (`tools/scripts/check-invariants.mjs`) importe directement `apps/api/src/modules/wallet/invariants.ts` (Node ≥ 22.18 supprime les types ; le fichier n'importe que des types). `npm run check:invariants` vise `DATABASE_URL`, `-- --test` vise `TEST_DATABASE_URL`. Les 8 contrôles sont I1a, I1b, I2a, I2b, I3, I4, I6a, I6b (I5 et I7 relèvent des tests de migration). La CI l'exécute sur la base de test après les tests de propriétés.
+- **Tests** : propriétés 50 séquences × 40 opérations par défaut (≈ 4 s ; `PROPERTY_RUNS`, `PROPERTY_SEED` via les `bindings` de `vitest.config.ts`) ; **5 graines × 200 séquences** supplémentaires passées sans écart (1, 777, 424242, 99, 31337), en plus de la graine par défaut 20261206. Concurrence : (a) 20 débits → 5 réussis / 15 `insufficient_funds`, (b) 80 opérations mêlées sans interblocage, (c) 10 rejeux simultanés → 1 écriture. **Contrôle de mutation** fait à la main : sans verrouillage ordonné, le test (b) échoue.
+- **Conséquence pour les tests et l'E2E** : les utilisateurs ne se suppriment plus (FK du grand livre + triggers). `resetDb()` et `POST /api/_dev/auth-reset` « retirent » donc les anciens utilisateurs (`src/dev/reset.ts` : numéro libéré en `+999…`, sessions et défis supprimés). Le helper `count('users')` ignore ces comptes retirés.
+- Le test de corruption de `check:invariants` désactive un trigger **dans une transaction annulée** (`ALTER TABLE … DISABLE TRIGGER`, possible au propriétaire des tables sans être superutilisateur).
+- À faire avec l'infrastructure (I-06) : les `REVOKE` du § 10.
 

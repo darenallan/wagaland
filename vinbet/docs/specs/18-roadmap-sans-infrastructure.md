@@ -60,7 +60,10 @@ Légende : ✅ entièrement faisable · 🟡 faisable en local, validation réel
 
 ## 5. Prochaine étape
 
-**L1** — inscription et connexion par OTP. Docs à rédiger **et faire valider avant de coder** : 04 (tables auth), 05 (routes auth), 06 (auth, OTP, sessions), 13 (sécurité). Décisions attendues du porteur du projet : durée de validité et nombre d'essais OTP, quotas d'envoi par numéro et par IP, durée de session.
+L0 à L3 sont terminés. **À décider par le porteur du projet** : poursuivre avec **L4** (dépôts SasPay, ordre du doc 17) ou avec **L6** (socle de jeux + Envol, si l'inversion du § 4 est validée).
+
+- **L4** : docs à rédiger puis faire valider avant de coder : 08 (paiements SasPay), copie de la doc SasPay dans `docs/vendor/saspay/` (il faut pouvoir joindre `docs.saspay.me`, sinon le porteur du projet la fournit), compléments 04 (`deposits`, `webhook_events`) et 05, 11 (caisse). Décisions attendues : montants minimum et maximum de dépôt.
+- **L6** : docs 09 (socle des jeux) et 10 (fiche d'Envol complète), compléments 04 (`game_rounds`, `bets`) et 05. Décisions attendues : mise minimum et maximum, gain maximum, RTP d'Envol.
 
 ## 6. Suivi
 
@@ -71,7 +74,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | L0 | **terminé le 6/12/2026 — en local + CI** (déploiement staging en attente du § 10 du doc 14) |
 | L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
 | L2 | **terminé le 6/12/2026 — en local + CI** (docs 04, 05, 10, 11 validés le 6/12/2026) |
-| L3 | **docs rédigés le 6/12/2026 (07, 04 § 2 ter, 05 § 3 ter, 11 § 2 ter, 13) — en attente de validation du porteur du projet** ; code non commencé |
+| L3 | **terminé le 7/12/2026 — en local + CI** (docs 07, 04 § 2 ter, 05 § 3 ter, 11 § 2 ter validés le 6/12/2026 ; reste : `REVOKE` du rôle applicatif à la création de l'infrastructure, I-06) |
 | L4 | à faire |
 | L5 | à faire |
 | L6 | à faire |

@@ -6,8 +6,8 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lots terminés : L0** (squelette, outillage, santé), **L1** (inscription et connexion par OTP) et **L2** (catalogue des 5 jeux) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Lot en cours : L3** (grand livre et portefeuille) : docs **rédigés, en attente de validation du porteur du projet** (07 grand livre, 04 § 2 ter, 05 § 3 ter, 11 § 2 ter, 13) — **ne pas coder L3 avant sa réponse** (décisions à valider : doc 07 § 12). Mettre à jour cette ligne à chaque fin de lot.
-- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers), `games` (5 jeux seedés par la migration). Écrans : `/connexion`, `/bienvenue`, `/` (catalogue), `/jeux/[slug]`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
+- **Lots terminés : L0** (squelette, outillage, santé), **L1** (inscription et connexion par OTP), **L2** (catalogue des 5 jeux) et **L3** (grand livre et portefeuille) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Prochain lot : à confirmer par le porteur du projet** — L4 (dépôts SasPay, ordre du doc 17) ou L6 (socle de jeux, si l'inversion du doc 18 § 4 est validée) : voir doc 18 § 5 pour les docs à rédiger et faire valider avant de coder. Reste côté L3 : les `REVOKE` du rôle applicatif (doc 07 § 10) à la création de l'infrastructure (I-06). Mettre à jour cette ligne à chaque fin de lot.
+- Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers), `games` (5 jeux seedés par la migration), `ledger_accounts`, `ledger_entries`, `ledger_postings` (grand livre, ajout seul). Écrans : `/connexion`, `/bienvenue`, `/` (catalogue), `/jeux/[slug]`, `/portefeuille`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
 
 ## Documents à lire
 
@@ -24,7 +24,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ### Les autres docs se rédigent au fur et à mesure
 
-Existent : **01, 02, 03, 14, 17, 18**, **07 (grand livre, L3 : en attente de validation)**, et **04, 05, 06, 13** (validés le 6/12/2026 pour L1 ; 04, 05 et 13 seront complétés lot par lot), plus **10 (fiches courtes) et 11 (front)** validés pour L2 (11 se complète lot par lot). Les autres (08 paiements, 09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
+Existent : **01, 02, 03, 14, 17, 18**, **07 (grand livre)**, et **04, 05, 06, 13** (validés le 6/12/2026 ; 04, 05 et 13 se complètent lot par lot), plus **10 (fiches courtes) et 11 (front)** (11 se complète lot par lot). Les autres (08 paiements, 09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
 
 Procédure au début de chaque lot :
 1. Lire dans le doc 17 la liste des docs requis du lot.
@@ -54,6 +54,7 @@ npm run dev                      # web (5173) + api (8787) [+ fake-saspay (8788)
 npm test                         # migre vinbet_test puis lance les tests de chaque workspace (vraie base)
 npm run test:e2e                 # crée apps/api/.dev.vars (secrets factices), migre, build du web (Turnstile factice), Playwright contre `wrangler dev` (PW_CHROMIUM_PATH = Chromium préinstallé)
 npm run lint && npm run typecheck && npm run build
+npm run check:invariants [-- --test]  # invariants du grand livre (DATABASE_URL, ou la base de test avec --test) ; code 1 au premier écart
 npm run db:migrate | db:rollback | db:new <nom> | db:seed | db:reset   # dbmate ; reset/seed refusés hors base locale
 cd apps/payout-relay && go vet ./... && go test -race ./...             # + staticcheck (voir CI)
 ```
@@ -78,6 +79,13 @@ cd apps/payout-relay && go vet ./... && go test -race ./...             # + stat
 - Aucun nom de jeu dans le code du front (test `no-hardcoded-games.test.ts`). Moteurs : table `lib/engines/index.ts` **vide** jusqu'à L6/L7 ; un `engine_type` inconnu ou un jeu non `live` replie sur « Bientôt disponible ».
 - Tests d'API qui modifient `games` : snapshot avant, restauration après chaque test (`catalog.test.ts`). E2E : `catalogue.spec.ts` lit/modifie `games` avec `postgres` (via `DATABASE_URL`), se connecte **une seule fois** par fichier (le limiteur local `AUTH_LIMITER` autorise 20 req/min : ne pas multiplier les connexions) et vérifie les changements dans un contexte Playwright neuf (cache HTTP vide).
 - Web : état de session en mémoire (`stores/session.svelte.ts`), garde de navigation dans `+layout.svelte` (`lib/auth/guard.ts`) ; CSP étendue à `https://challenges.cloudflare.com` (script, frame, connect).
+
+### Particularités du grand livre (constatées en L3)
+
+- **`postEntry(tx, entry)`** (`apps/api/src/modules/wallet/post-entry.ts`) est la seule porte d'écriture (un test échoue si `INSERT/UPDATE/DELETE ledger_*` apparaît ailleurs). L'appelant ouvre la transaction (`sql.begin`) : changement d'état métier et écriture se valident ensemble, aucun appel réseau dedans. Les écritures de chaque opération sont des fonctions pures dans `operations.ts` (`depositEntry`, `betStakeEntry`…).
+- **Le solde est tenu par la base** : un trigger `BEFORE INSERT` sur `ledger_postings` met à jour `ledger_accounts` (`balance`, `version`) et renseigne `balance_after` et `account_seq` ; un compte ne se modifie pas autrement, les écritures et lignes sont en ajout seul, l'équilibre (Σ = 0, ≥ 2 lignes) est vérifié au `COMMIT`. Comptes d'un joueur créés par trigger sur `users`.
+- **Les utilisateurs ne se suppriment plus** (clés étrangères du grand livre) : `resetDb()` (tests) et `POST /api/_dev/auth-reset` (E2E) « retirent » les anciens utilisateurs (numéro `+999…`) au lieu de `TRUNCATE users`. Ne jamais contourner les triggers du grand livre dans un test, sauf dans une transaction annulée (`ALTER TABLE … DISABLE TRIGGER`).
+- Tests : `wallet.property.test.ts` (graine `PROPERTY_SEED`, séquences `PROPERTY_RUNS`, par défaut 50 × 40 ; rejouer un échec avec la graine affichée), `wallet.concurrency.test.ts` (connexions multiples via `withLedgerSql`), `ledger-migration.test.ts`, `wallet.postentry.test.ts`, `wallet.routes.test.ts`. `GET /api/wallet*` : `no-store`, lecture seule, solde de la session uniquement. L'E2E alimente le grand livre en SQL (`portefeuille.spec.ts`) car les routes de dépôt et de mise n'existent pas encore.
 
 ## Règles non négociables
 

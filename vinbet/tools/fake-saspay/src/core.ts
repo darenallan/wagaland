@@ -501,7 +501,8 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
 
   function payoutVerify(id: string): Response {
     const p = payments.get(id);
-    if (p?.flowDirection !== 'OUTBOUND') return fail(404, 'not_found', 'Payout introuvable');
+    // Un payout se reconnaît à sa clé d'idempotence (le sens peut être falsifié par `set-status`).
+    if (p?.idempotencyKey === undefined) return fail(404, 'not_found', 'Payout introuvable');
     decide(p);
     return ok(paymentView(p));
   }
@@ -788,7 +789,7 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
       return bodies;
     },
     payouts(): readonly FakePayment[] {
-      return [...payments.values()].filter((p) => p.flowDirection === 'OUTBOUND');
+      return [...payments.values()].filter((p) => p.idempotencyKey !== undefined);
     },
     payoutBodies(): readonly unknown[] {
       return payoutBodies;

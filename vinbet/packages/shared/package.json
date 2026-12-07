@@ -9,6 +9,7 @@
     "./errors": "./src/errors.ts",
     "./games": "./src/games.ts",
     "./ledger": "./src/ledger.ts",
+    "./limits": "./src/limits.ts",
     "./money": "./src/money.ts",
     "./phone": "./src/phone.ts",
     "./schemas": "./src/schemas/index.ts"

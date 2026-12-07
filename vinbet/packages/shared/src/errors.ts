@@ -43,6 +43,37 @@ export const ERROR_DEFINITIONS = {
     status: 409,
     message: 'Cette opération a déjà été enregistrée avec d’autres paramètres.',
   },
+  // Dépôts SasPay (L4) — doc 05 § 4
+  amount_out_of_range: {
+    status: 422,
+    message: 'Le montant est en dehors des limites autorisées.',
+  },
+  network_unavailable: { status: 422, message: "Ce moyen de paiement n'est pas disponible." },
+  prepayment_otp_required: {
+    status: 422,
+    message: 'Saisissez le code de paiement de votre opérateur.',
+  },
+  deposit_rejected: {
+    status: 422,
+    message: 'Le paiement a été refusé. Vérifiez votre numéro et réessayez.',
+  },
+  deposit_provider_unavailable: {
+    status: 503,
+    message: 'Le paiement est indisponible pour le moment. Réessayez.',
+  },
+  too_many_open_deposits: {
+    status: 409,
+    message: 'Vous avez déjà des dépôts en attente. Attendez leur résultat.',
+  },
+  deposit_not_found: { status: 404, message: 'Dépôt introuvable.' },
+  otp_not_applicable: { status: 409, message: "Aucun code n'est attendu pour ce dépôt." },
+  otp_attempts_exceeded: {
+    status: 409,
+    message: 'Trop d’essais pour ce dépôt. Faites un nouveau dépôt.',
+  },
+  otp_confirmation_failed: { status: 422, message: 'Code incorrect ou expiré.' },
+  webhook_signature_invalid: { status: 401, message: 'Requête non authentifiée.' },
+  payload_too_large: { status: 413, message: 'Requête trop volumineuse.' },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },
   service_unavailable: { status: 503, message: 'Service momentanément indisponible.' },
 } as const satisfies Record<string, { status: number; message: string }>;

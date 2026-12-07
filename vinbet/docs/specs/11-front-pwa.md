@@ -89,7 +89,7 @@ Chargé par `GET /api/deposits/:id` ; 404 → « Dépôt introuvable » + retour
 - Changement d'état annoncé au lecteur d'écran (`aria-live="polite"`), focus déplacé sur le titre de l'état.
 
 ### Points d'entrée
-- `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. « Retirer » arrive avec L5 (§ 2 quinquies).
+- `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. « Retirer » (L5, § 2 quinquies) est à côté.
 - Si le solde vient d'un dépôt crédité, le portefeuille l'affiche déjà (doc 11 § 2 ter) : aucune notification particulière.
 
 ## 2 quinquies. Écrans du lot L5 — Caisse → Retrait (validé)
@@ -125,6 +125,13 @@ Chargé par `GET /api/withdrawals/:id` ; 404 → « Retrait introuvable ». Selo
 - `/portefeuille` : bouton **« Retirer »** (à côté de « Déposer ») → `/caisse/retrait` ; la ligne « En cours de retrait : … » existe déjà (doc 11 § 2 ter). Sans solde (0), le bouton reste visible et l'écran explique « Aucun montant disponible ».
 - Les libellés `withdrawal_hold` « Retrait demandé » / `withdrawal_release` « Retrait remboursé » de l'historique existent déjà (L3).
 
+### Constaté à l'implémentation (L5)
+- Statut : **livré le 7/12/2026** (E2E `retrait.spec.ts`). Raccourcis de montant : 2 000 · 5 000 · 10 000 · 25 000 (filtrés par la plage) et « Tout retirer » (solde disponible, dans la plage).
+- `AmountField` accepte des raccourcis propres à l'écran et un raccourci « tout le solde » ; `NetworkPicker` accepte tout `{ code, name }`. Le composant `WithdrawalStatus.svelte` porte les textes du suivi ; `lib/withdrawal/{fee,polling}.ts` : estimation « environ » (entiers, arrondi au franc supérieur) et cadence 5 s puis 30 s.
+- Phase `returned` : le suivi n'affiche pas de solde (le portefeuille le donne). Phase `paid` : le solde est **relu** (`GET /api/wallet`).
+- Annulation : un clic ouvre une confirmation (« Oui, j'annule » / « Non, je le garde ») ; un `withdrawal_not_cancellable` relit l'état réel.
+- Aucun bénéficiaire n'est envoyé ni saisi ; le code de confirmation est vidé dès l'envoi (succès ou échec), et un défi `otp_locked`/`otp_expired` ramène à l'étape 1.
+
 ## 3. Composants (`apps/web/src/lib/components/`)
 
 | Composant | Rôle |
@@ -138,6 +145,7 @@ Chargé par `GET /api/withdrawals/:id` ; 404 → « Retrait introuvable ». Selo
 | `NetworkPicker.svelte` *(L4)* | Groupe radio des réseaux (props : `networks`, `value`) |
 | `AmountField.svelte` *(L4)* | Montant, raccourcis, erreur de plage (props : `min`, `max`, `value`) |
 | `DepositStatus.svelte` *(L4)* | Un état du suivi (props : `Deposit`, callbacks `onRefresh`, `onConfirmOtp`) |
+| `WithdrawalStatus.svelte` *(L5)* | Un état du suivi d'un retrait (props : `Withdrawal`, `wallet`, `onCancel`) |
 | `Turnstile.svelte`, `LegalNotice.svelte` | Déjà livrés (L1) |
 
 Les composants ne contiennent **aucun** texte en dur (tout vient de `lib/i18n/fr.ts`) ni couleur (variables `--vb-*` des deux thèmes).

@@ -86,6 +86,8 @@ Périmètre : table `withdrawals` ; step-up OTP ; `POST /api/withdrawals`, `GET 
 
 Critères de sortie : timeout simulé à l'appel du payout → aucun double payout ; payout `FAILED` → fonds libérés ; ordre falsifié ou expiré refusé par le relais ; le relais n'expose aucun port public (vérifié par scan) ; test sandbox de bout en bout.
 
+**État (7/12/2026) :** terminé **en local + CI**, **non validé en sandbox**. Critères vérifiés par les tests : timeout simulé sans double payout, payout `FAILED` libéré, ordre falsifié/expiré refusé par le relais (tests Go). **Non vérifiés (infrastructure, I-11) :** scan de ports du VPS, déploiement du VPS, test sandbox de bout en bout.
+
 ## L6 — Socle de jeux + Envol (Crash)
 
 **Objectif :** premier jeu jouable en argent réel, équitable et vérifiable.

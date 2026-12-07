@@ -1,6 +1,6 @@
 # 08 — Paiements SasPay (partie dépôt)
 
-> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** §§ 16 à 27 (L5, validée le 7/12/2026).
+> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **L4 et L5 terminés en local + CI (7/12/2026), non validés en sandbox (I-10, I-11)** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** §§ 16 à 27 (L5, validée le 7/12/2026).
 > **Principe :** SasPay encaisse, **nous** créditons. Aucun crédit sans `GET /payments/{id}/verify/` à `SUCCESS` ; un webhook n'est qu'un signal pour aller vérifier. Un dépôt est une **intention** (`deposits`) avec une machine d'état stricte ; le crédit et le changement d'état partent dans **la même transaction** (`postEntry`, doc 07).
 > **Source des faits SasPay :** copie locale `docs/vendor/saspay/` (OpenAPI + pages, voir son `README.md` pour les incohérences connues). Si quelque chose y manque : demander, ne rien inventer.
 
@@ -322,7 +322,7 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 
 | Route du relais | Corps (JSON) | Réponse |
 |---|---|---|
-| `POST /v1/payouts` | `{ orderId, country, network, msisdn, amount, currency:"XOF", issuedAt, expiresAt }` (`orderId` = `withdrawals.id`) | `200 { outcome: "accepted", payoutId, providerStatus }` · `200 { outcome: "rejected", code }` (rejet définitif) · `200 { outcome: "unknown" }` (incertain) · `401` signature/horodatage · `422` ordre invalide ou hors plafond · `503` relais en pause |
+| `POST /v1/payouts` | `{ orderId, country, network, msisdn, amount, currency:"XOF", issuedAt, expiresAt }` (`orderId` = `withdrawals.id`) | `200 { outcome: "accepted", payoutId }` · `200 { outcome: "rejected", code }` (rejet définitif) · `200 { outcome: "unknown" }` (incertain) · `401` signature/horodatage · `422` ordre invalide ou hors plafond · `503` relais en pause |
 | `POST /v1/payouts/verify` | `{ payoutId }` | `200 { providerStatus, netAmount, requestedAmount, currency, flowDirection }` ou `200 { outcome: "unknown" }` |
 | `GET /healthz` | — | `200` (déjà livré en L0) |
 
@@ -330,7 +330,7 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 
 **Journal local (défense en profondeur contre le double paiement).** Le relais tient un fichier `payouts.jsonl` (dans son `StateDirectory`, ajout seul, `fsync` avant chaque appel SasPay) : `{orderId, state: "sending"|"accepted"|"rejected", payoutId?}`. Un `orderId` déjà `accepted` ou `rejected` renvoie la **réponse enregistrée sans rappeler SasPay** ; un `orderId` resté `sending` (coupure en plein appel) est rejoué avec la **même `Idempotency-Key = orderId`**. Le total du jour est reconstruit depuis ce journal au démarrage.
 
-**Appel SasPay.** `POST /payouts/initialize/` avec `Idempotency-Key: <orderId>`, `fee_charge_mode: "DEDUCTED"`, `recipient.msisdn`, `customer.phone`/`email` (même forme que le dépôt : `u-<uuid sans tirets>@vinvest.win`), `metadata: { withdrawal_id }`. Jamais de redirection suivie. Clé `PAYOUT` dans l'en-tête `Authorization` seulement ; journaux : numéros masqués, jamais de clé, de signature ni de corps.
+**Appel SasPay.** `POST /payouts/initialize/` avec `Idempotency-Key: <orderId>`, `fee_charge_mode: "DEDUCTED"`, `recipient.msisdn`, `customer.phone`/`email` (`w-<orderId sans tirets>@<SASPAY_CUSTOMER_EMAIL_DOMAIN>`, voir § 28), `metadata: { withdrawal_id }`. Jamais de redirection suivie. Clé `PAYOUT` dans l'en-tête `Authorization` seulement ; journaux : numéros masqués, jamais de clé, de signature ni de corps.
 
 ## 22. Envoi, incertitude et vérification — la règle d'or
 
@@ -339,7 +339,8 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 | `201` + `id` | `accepted` | `PENDING` |
 | `4xx` **définitif** (`422 invalid_method`, `invalid_customer`, `invalid_country`, `currency_country_mismatch`, et tout autre 4xx **sauf** ci-dessous) | `rejected` | `FAILED` + libération |
 | `403 ip_not_whitelisted`, `403 payout_not_enabled`, `422 wallet_frozen`, `422 no_route_available`, `429`, `5xx` | `unknown` (**problème d'exploitation, pas de la demande**) | reprises ; alerte `payout.provider_blocked` ; argent bloqué |
-| `409` (clé déjà vue) | `unknown` + alerte (ne doit pas arriver : notre clé est stable) | reprises |
+| `409` (clé déjà vue), `401` | `unknown` + alerte (ne doit pas arriver : notre clé est stable ; `401` = clé `PAYOUT` à vérifier) | reprises |
+| **le relais lui-même** répond `4xx`/`5xx` ou `3xx` (ordre refusé, signature, plafond, pause) | côté Worker : `unknown` (`relayRefused`) + alerte `payout.relay_refused` | reprises ; **jamais** de libération sur une réponse du relais autre que `{outcome:"rejected"}` |
 | délai dépassé, coupure, réponse illisible | `unknown` | reprises |
 
 **On ne libère l'argent que dans deux cas :** un rejet **définitif** de l'initialisation (aucun payout n'a été créé) ou un `/verify/` à `FAILED`. Dans tous les autres cas (incertitude), l'argent reste bloqué et on **rejoue le même `orderId`** : la clé d'idempotence fait que SasPay renvoie le payout d'origine au lieu d'en créer un second ; le journal du relais verrouille le reste. Au-delà de 24 h d'incertitude → `REVIEW` (la durée de rétention de l'idempotence côté SasPay n'est pas documentée : on ne s'y fie pas plus longtemps). `settleWithdrawal(id)` (comme `settleDeposit`) est **le seul endroit** qui règle ou libère : webhook, cron et file y passent tous, après `/verify/` via le relais.
@@ -375,7 +376,7 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 13. **Étant donné** un retrait `HELD`, **alors** pas d'envoi tant qu'il n'est pas approuvé ; `approve`/`reject` (script) écrivent l'audit avec le nom ; le joueur peut annuler un `HELD`, jamais un `PENDING`.
 14. **Étant donné** `SUCCESS` avec montant net incohérent, **alors** `PAID` + `anomaly` + alerte (jamais de blocage éternel).
 15. **Étant donné** le relais sur le VPS, **alors** un scan de ports externe ne trouve **aucun** port ouvert ; clé `PAYOUT` absente du Worker (test : aucune variable `SASPAY_PAYOUT_KEY` dans `env.ts`/`wrangler.jsonc`).
-16. **Test sandbox de bout en bout** (clés I-11, VPS, IP whitelistée) : `…0` payé, `…1` échec libéré, `…9` en attente — **non validé en sandbox** tant qu'I-11 manque.
+16. **Test sandbox de bout en bout** (le faux SasPay et le faux relais jouent le scénario en E2E : `retrait.spec.ts`) (clés I-11, VPS, IP whitelistée) : `…0` payé, `…1` échec libéré, `…9` en attente — **non validé en sandbox** tant qu'I-11 manque.
 17. Aucun numéro en clair, code OTP, signature, clé ni corps dans les logs d'un parcours complet (Worker **et** relais).
 
 ## 26. Décisions à valider (retraits)
@@ -399,3 +400,20 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 - Le Worker ne détient **jamais** la clé `PAYOUT` ; le relais n'écoute **jamais** hors `127.0.0.1` et n'expose aucun port public.
 - Ne jamais rejouer un ordre avec une autre `Idempotency-Key` que `withdrawals.id` ; ne jamais créer de second payout pour un même retrait.
 - Ne jamais stocker ni journaliser : code OTP, signature, clés, corps d'ordre, numéro en clair.
+
+## 28. Constaté à l'implémentation (L5, 7/12/2026)
+
+Écarts et précisions par rapport au texte validé ci-dessus ; le comportement décrit ici est celui du code.
+
+- **Réponse d'acceptation du relais** : `{ outcome: "accepted", payoutId }` sans `providerStatus` (le Worker n'en a pas besoin : l'état réel vient de `/verify/`).
+- **E-mail du client SasPay** : `w-<orderId sans tirets>@<SASPAY_CUSTOMER_EMAIL_DOMAIN>` (domaine du relais, variable d'environnement), jamais une donnée du joueur.
+- **Réponses du relais autres que `accepted`/`rejected`/`unknown`** (4xx, 5xx, 3xx, corps illisible, signature refusée, plafond journalier du relais `422 invalid_order`/`daily_cap`, relais en pause) : toujours traitées comme **incertaines** (`unknown`), argent bloqué, alerte `payout.relay_refused`. Seul `{ outcome: "rejected" }` libère les fonds.
+- **Plafond journalier du joueur** (1 000 000 XOF/jour UTC) : refusé à la demande par `422 amount_out_of_range` avec `details: { min, max: <reste du jour>, daily: true }` (pas de code d'erreur dédié).
+- **Options de retrait** : intersection du référentiel pays/réseaux (doc 03), des réseaux disponibles du joueur et du bloc `payout` de `my-rates` ; un réseau dont le payout exige un code (`otp_required`) est exclu. Si SasPay est injoignable, repli **statique** sur le référentiel (plage W-1, `feeEstimate: null`) plutôt qu'une erreur : le retrait reste possible, l'estimation des frais disparaît.
+- **Envoi sans file** : quand le Worker n'a pas la liaison `PAYOUT_QUEUE`, le cron des 5 minutes envoie l'ordre en ligne (cas local sans file) ; sinon le cron ne fait que la mise en file (outbox). Le consommateur reprend après 10 s, 30 s, 2 min, 5 min, 10 min, 30 min puis passe le retrait en `UNKNOWN`.
+- **`REVIEW` pour incertitude prolongée** : la durée de 24 h se mesure depuis `approved_at` (cause `stuck_unknown`).
+- **Anomalies à `SUCCESS`** : le retrait passe quand même à `PAID`, avec `net = montant` et `fee = 0` si le montant net renvoyé n'est pas fiable (`anomaly` renseigné, alerte `withdrawal.anomaly`).
+- **Défis du step-up** : un défi `purpose = 'withdrawal'` référencé par un retrait n'est **jamais purgé** (ni par `jobs/purge.ts`, ni par les routes `_dev`) ; un code faux persiste l'essai (compteur) et l'erreur est renvoyée **après** le `COMMIT` de cette écriture.
+- **Alertes (logs `error`)** : `payout.provider_blocked`, `payout.relay_refused`, `payout.unknown_status`, `payout.bad_message`, `withdrawal.unknown`, `withdrawal.review`, `withdrawal.anomaly`, `withdrawal.mismatch`, `withdrawal.stale_held`, `withdrawal.enqueue_failed`, `withdrawal.otp_sms_failed`, `withdrawal.relay_config_invalid`, `withdrawal.cron_*_failed`, `withdrawal.matching_failed`.
+- **Faux SasPay** : le payout est identifié par sa clé d'idempotence ; le chiffre magique `2` du numéro bénéficiaire fournit le rejet définitif à l'initialisation (aucun payout créé), `1` un `FAILED`, `9` l'attente indéfinie. Le faux relais (`tools/fake-saspay/src/relay.ts`, sous `/relay`) a les mêmes règles de classification que le relais Go.
+- **Ce qui n'est PAS validé** : le scan de ports du VPS (critère de sortie « aucun port public »), le test sandbox de bout en bout et le parcours réel avec IP déclarée chez SasPay dépendent de l'infrastructure (I-11 : clé `PAYOUT` sandbox, VPS, IP).

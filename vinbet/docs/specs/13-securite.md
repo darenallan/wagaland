@@ -55,7 +55,7 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [ ] (L4) Un joueur ne lit et n'agit que sur **ses** dépôts (`404` indiscernable) ; le numéro débité est saisi par le joueur (pays du compte, mobile valide), jamais renvoyé en clair, et limité à **5 dépôts/heure** tous joueurs confondus pour qu'on ne puisse pas harceler un tiers de demandes USSD.
 - [ ] (L4) Rapprochement quotidien : orphelin SasPay, crédit sans contrepartie ou statut divergent → alerte, **jamais** de crédit automatique en dehors de `settleDeposit`.
 
-### V4 quater — Retraits et relais (L5, à valider)
+### V4 quater — Retraits et relais (L5, validé le 7/12/2026)
 - [ ] (L5) Bénéficiaire = numéro vérifié du compte, jamais fourni par le client (schéma strict : tout champ `phone`/`msisdn`/`beneficiary` → `400`).
 - [ ] (L5) Step-up : code lié au joueur, au montant et au réseau, à usage unique, 5 essais, 5 min ; jamais de code en clair en base ni dans les logs ; délais progressifs propres à l'usage `withdrawal`.
 - [ ] (L5) Blocage des fonds et création dans **une** transaction (`FOR UPDATE` sur le joueur) ; règlement/libération par `settleWithdrawal` seul, après `/verify/` ; **aucune libération sur incertitude** (timeout, 5xx, 403 d'exploitation) ; au plus **un** payout par retrait (clé d'idempotence = `withdrawals.id` + journal du relais).

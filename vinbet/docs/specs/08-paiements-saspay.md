@@ -1,6 +1,6 @@
 # 08 — Paiements SasPay (partie dépôt)
 
-> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** §§ 16 à 27 (L5, en attente de validation).
+> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** §§ 16 à 27 (L5, validée le 7/12/2026).
 > **Principe :** SasPay encaisse, **nous** créditons. Aucun crédit sans `GET /payments/{id}/verify/` à `SUCCESS` ; un webhook n'est qu'un signal pour aller vérifier. Un dépôt est une **intention** (`deposits`) avec une machine d'état stricte ; le crédit et le changement d'état partent dans **la même transaction** (`postEntry`, doc 07).
 > **Source des faits SasPay :** copie locale `docs/vendor/saspay/` (OpenAPI + pages, voir son `README.md` pour les incohérences connues). Si quelque chose y manque : demander, ne rien inventer.
 
@@ -239,7 +239,7 @@ Voir **la partie retrait (L5), §§ 16 à 27, en fin de document** : relais Go, 
 
 # Partie retrait (L5)
 
-> **Statut :** 🟡 **rédigé le 7/12/2026, en attente de validation du porteur du projet** (décisions W-1 à W-9 du § 26) · **Lot :** L5 · **Prérequis :** docs 01 (DF-18, DF-21, DF-22, DF-23), 04 § 2 quinquies, 05 § 3 quinquies, 06 § 6 bis, 07 (écritures `withdrawal_*`), 11 § 2 quinquies, 13 § 7, 14 § 8.
+> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (décisions W-1 à W-9 du § 26, sans modification) · **implémentation de L5 en cours** · **Lot :** L5 · **Prérequis :** docs 01 (DF-18, DF-21, DF-22, DF-23), 04 § 2 quinquies, 05 § 3 quinquies, 06 § 6 bis, 07 (écritures `withdrawal_*`), 11 § 2 quinquies, 13 § 7, 14 § 8.
 > **Principe :** le joueur demande, **nous** bloquons l'argent, un **relais Go à IP fixe** (seul détenteur de la clé `PAYOUT`) paie, et **seul `GET /payouts/{id}/verify/` à `SUCCESS`** règle le retrait. Tant qu'on n'est pas **certain** qu'aucun payout n'existe, l'argent reste bloqué : **on ne libère jamais sur un doute** (§ 22).
 
 ## 16. Valeurs fixées (paramètres, pas du code en dur)
@@ -382,15 +382,15 @@ Le relais n'écoute que `127.0.0.1:8080` ; le Worker l'atteint par Cloudflare Tu
 
 | N° | Proposition | Statut |
 |---|---|---|
-| W-1 | Limites : retrait **2 000 à 500 000 XOF** ; **1 000 000 XOF/jour** par joueur ; **2 retraits ouverts** ; 5 demandes/h. (La borne haute suit le palier SasPay de 500 000.) | ⏳ à valider |
-| W-2 | **Frais payés par le joueur** (`DEDUCTED` : il reçoit `montant − frais`) ; estimation « environ » avant, frais réels après. Variante : VinBet absorbe les frais (`ADD_ON`) — demande une écriture comptable de plus. | ⏳ à valider |
-| W-3 | Auto-approbation si ≤ **50 000 XOF**, cumul 24 h ≤ **100 000 XOF**, **et** le joueur a déjà un retrait payé ; sinon approbation manuelle. Seuils en variables du Worker. | ⏳ à valider |
-| W-4 | La vérification d'un payout passe **par le relais** (la clé du Worker n'a pas le scope `PAYOUT`) — précise le doc 17 (« `/payouts/{id}/verify/` côté Worker »). | ⏳ à valider |
-| W-5 | Step-up : **un seul appel de création** qui vérifie le code, avec un code lié au montant et au réseau (affine le « jeton à usage unique » du doc 06 § 6 bis). | ⏳ à valider |
-| W-6 | « Gel 24 h après changement d'appareil » (doc 13) **reporté** (aucun identifiant d'appareil avant L9), remplacé par « jamais d'auto-approbation du 1er retrait ». Exigence de jeu minimal avant retrait : à décider avec la conformité. | ⏳ à valider |
-| W-7 | Approbation manuelle par script (`tools/scripts/withdrawals.mjs`) avec nom de l'approbateur dans l'audit, jusqu'au back-office L8. | ⏳ à valider |
-| W-8 | Le joueur peut **annuler** un retrait tant qu'il n'est pas approuvé (`HELD`). | ⏳ à valider |
-| W-9 | Interrupteur d'urgence `WITHDRAWALS_PAUSED` (pas de nouvelle demande, l'existant continue). | ⏳ à valider |
+| W-1 | Limites : retrait **2 000 à 500 000 XOF** ; **1 000 000 XOF/jour** par joueur ; **2 retraits ouverts** ; 5 demandes/h. (La borne haute suit le palier SasPay de 500 000.) | ✅ validée le 7/12/2026 |
+| W-2 | **Frais payés par le joueur** (`DEDUCTED` : il reçoit `montant − frais`) ; estimation « environ » avant, frais réels après. Variante : VinBet absorbe les frais (`ADD_ON`) — demande une écriture comptable de plus. | ✅ validée le 7/12/2026 |
+| W-3 | Auto-approbation si ≤ **50 000 XOF**, cumul 24 h ≤ **100 000 XOF**, **et** le joueur a déjà un retrait payé ; sinon approbation manuelle. Seuils en variables du Worker. | ✅ validée le 7/12/2026 |
+| W-4 | La vérification d'un payout passe **par le relais** (la clé du Worker n'a pas le scope `PAYOUT`) — précise le doc 17 (« `/payouts/{id}/verify/` côté Worker »). | ✅ validée le 7/12/2026 |
+| W-5 | Step-up : **un seul appel de création** qui vérifie le code, avec un code lié au montant et au réseau (affine le « jeton à usage unique » du doc 06 § 6 bis). | ✅ validée le 7/12/2026 |
+| W-6 | « Gel 24 h après changement d'appareil » (doc 13) **reporté** (aucun identifiant d'appareil avant L9), remplacé par « jamais d'auto-approbation du 1er retrait ». Exigence de jeu minimal avant retrait : à décider avec la conformité. | ✅ validée le 7/12/2026 |
+| W-7 | Approbation manuelle par script (`tools/scripts/withdrawals.mjs`) avec nom de l'approbateur dans l'audit, jusqu'au back-office L8. | ✅ validée le 7/12/2026 |
+| W-8 | Le joueur peut **annuler** un retrait tant qu'il n'est pas approuvé (`HELD`). | ✅ validée le 7/12/2026 |
+| W-9 | Interrupteur d'urgence `WITHDRAWALS_PAUSED` (pas de nouvelle demande, l'existant continue). | ✅ validée le 7/12/2026 |
 
 ## 27. Interdits (retraits)
 

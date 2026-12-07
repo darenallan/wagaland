@@ -92,7 +92,7 @@ Chargé par `GET /api/deposits/:id` ; 404 → « Dépôt introuvable » + retour
 - `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. « Retirer » arrive avec L5 (§ 2 quinquies).
 - Si le solde vient d'un dépôt crédité, le portefeuille l'affiche déjà (doc 11 § 2 ter) : aucune notification particulière.
 
-## 2 quinquies. Écrans du lot L5 — Caisse → Retrait (à valider)
+## 2 quinquies. Écrans du lot L5 — Caisse → Retrait (validé)
 
 Surface **claire**, mobile d'abord, mêmes règles que le dépôt (§ 2 quater) : aucun stockage, un `h1` par écran, « ← Retour ». Données : doc 05 § 3 quinquies.
 

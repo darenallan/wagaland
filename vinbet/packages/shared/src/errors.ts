@@ -72,6 +72,17 @@ export const ERROR_DEFINITIONS = {
     message: 'Trop d’essais pour ce dépôt. Faites un nouveau dépôt.',
   },
   otp_confirmation_failed: { status: 422, message: 'Code incorrect ou expiré.' },
+  // Retraits (L5) — doc 05 § 4
+  too_many_open_withdrawals: {
+    status: 409,
+    message: 'Vous avez déjà des retraits en cours. Attendez leur résultat.',
+  },
+  withdrawal_not_found: { status: 404, message: 'Retrait introuvable.' },
+  withdrawal_not_cancellable: { status: 409, message: 'Ce retrait ne peut plus être annulé.' },
+  withdrawals_paused: {
+    status: 503,
+    message: 'Les retraits sont momentanément suspendus. Réessayez plus tard.',
+  },
   webhook_signature_invalid: { status: 401, message: 'Requête non authentifiée.' },
   payload_too_large: { status: 413, message: 'Requête trop volumineuse.' },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },

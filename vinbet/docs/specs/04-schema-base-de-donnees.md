@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — à valider)**. Les tables des autres lots (`game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. Les tables des autres lots (`game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -439,7 +439,7 @@ Notes :
 - `webhook_events` ne contient **ni corps ni numéro** : seulement de quoi dédoublonner et tracer (`body_sha256`). `outcome = 'ignored'` est réservé aux messages sans effet (dépôt déjà final).
 - Les `REVOKE` du rôle applicatif sur `deposits` (aucun `DELETE`) rejoignent ceux du grand livre à la création de l'infrastructure (I-06) ; les triggers valent déjà pour tout rôle.
 
-## 2 quinquies. Migration `…_withdrawals.sql` (L5) — à valider
+## 2 quinquies. Migration `…_withdrawals.sql` (L5) — validée
 
 Retraits et défis OTP de step-up. Règles métier, états, relais : **doc 08 §§ 16 à 27**. Même philosophie que `deposits` : la base refuse ce que le code ne doit jamais faire. Lien avec le grand livre : `ledger_entries.ref_type = 'withdrawal'`, `ref_id = withdrawals.id` (doc 07) ; `withdrawals.hold_entry_id` / `final_entry_id` pointent les écritures. L'`id` du retrait est obtenu par `SELECT gen_random_uuid()` **dans la transaction de création**, avant d'écrire le blocage.
 

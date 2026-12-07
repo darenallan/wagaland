@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *à valider*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -208,7 +208,7 @@ Appelé par SasPay seulement : **aucune** session, **aucune** vérification d'`O
 - `401 webhook_signature_invalid` : en-tête absent ou mal formé, horodatage à plus de 300 s, signature fausse. Corps générique, **rien** n'est écrit ni mis en file.
 - `413 payload_too_large` · `500` (mise en file impossible : SasPay réessaiera).
 
-## 3 quinquies. Retraits (L5) — à valider
+## 3 quinquies. Retraits (L5) — validé
 
 Règles métier, états, relais : **doc 08 §§ 16 à 27**. Accès `withDb` → `requireSession` → `requireActive`. `no-store`, jamais d'`ETag`. Un retrait n'est visible que de son propriétaire (`404 withdrawal_not_found` identique à un id inconnu). **Aucune route n'accepte de bénéficiaire** (DF-23).
 

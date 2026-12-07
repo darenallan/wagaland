@@ -88,7 +88,7 @@ interface SmsProvider {
 - À la vérification réussie, la session présentée par le navigateur (cookie) est révoquée avec `revoked_reason='rotated'`.
 - Un compte `SUSPENDED` consomme le code (défi `VERIFIED`), n'obtient aucune session et écrit `auth.login_refused` dans l'audit.
 
-## 6 bis. Step-up OTP (livré en L5 — raffiné le 7/12/2026, à valider)
+## 6 bis. Step-up OTP (livré en L5 — raffiné et validé le 7/12/2026)
 
 `otp_challenges.purpose` vaut `auth` (L1) ou `withdrawal` (L5). Un step-up exige une session `ACTIVE` et envoie le code **au numéro vérifié du compte** (jamais saisi). **Raffinement par rapport à la première version (« jeton à usage unique ») :** il n'y a pas de jeton intermédiaire ; le défi est **lié au joueur et à l'intention** (`user_id`, `intent_hash = sha256('withdrawal|<network>|<amount>')`, doc 04 § 2 quinquies) et le code est **vérifié dans la requête de création du retrait**, dans la même transaction que le blocage des fonds (doc 08 § 19). Un code valable pour 5 000 ne sert donc pas pour 50 000, ni pour un autre réseau, ni une seconde fois.
 

@@ -2,3 +2,7 @@
 # Aucune valeur réelle ici ; chaque environnement a ses propres secrets (doc 14 § 4).
 # Poivre des codes OTP et des IP hachées : ≥ 32 caractères. Générer le vôtre : openssl rand -base64 48
 OTP_PEPPER=local-dev-pepper-not-a-secret-0123456789abcdef
+# SasPay (L4) : clés FACTICES, acceptées uniquement par le faux SasPay local (tools/fake-saspay, port 8788).
+# Le vrai sandbox exige les clés sk_test_… et le secret de webhook du tableau de bord SasPay (doc 14 § 10, I-10).
+SASPAY_PAYIN_KEY=sk_test_fake_local_only
+SASPAY_WEBHOOK_SECRET=whsec_fake_local_only

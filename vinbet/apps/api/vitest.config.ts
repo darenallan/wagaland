@@ -18,6 +18,10 @@ export default defineConfig({
           OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789abcdef',
           SMS_PROVIDER: 'fake',
           TURNSTILE_PROVIDER: 'fake',
+          // SasPay : le faux tourne en processus (tools/fake-saspay/src/core.ts), jamais le vrai.
+          SASPAY_PAYIN_KEY: 'sk_test_fake_local_only',
+          SASPAY_WEBHOOK_SECRET: 'whsec_test_secret_0123456789abcdef',
+          SASPAY_WEBHOOK_SECRET_PREVIOUS: 'whsec_test_previous_0123456789abcdef',
           // Tests de propriétés du grand livre (doc 07 § 7) : graine rejouable, nombre de séquences.
           PROPERTY_SEED: process.env.PROPERTY_SEED ?? '20261206',
           PROPERTY_RUNS: process.env.PROPERTY_RUNS ?? '50',

@@ -1,0 +1,19 @@
+{
+  "name": "@vinbet/fake-saspay",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./core": "./src/core.ts"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vinbet/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0"
+  }
+}

@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**. Les tables des autres lots (`deposits` L4, `withdrawals` L5, `game_rounds`/`bets` L6, `webhook_events` L4) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — en attente de validation)**. Les tables des autres lots (`withdrawals` L5, `game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -318,6 +318,124 @@ Pourquoi un `account_seq` plutôt qu'une date : deux transactions qui touchent l
 
 Les droits SQL du rôle applicatif (`REVOKE …`) sont posés à la création de l'infrastructure (doc 07 § 10) ; les triggers ci-dessus valent déjà pour tout rôle.
 
+## 2 quater. Migration `20261207100000_deposits.sql` (L4) — à valider
+
+Dépôts SasPay et webhooks reçus. Règles métier, états et transitions : **doc 08 §§ 4 à 9**. Ici : le schéma et les garanties portées par la base (même philosophie que le grand livre : la base refuse ce que le code ne doit jamais faire). Aucune clé étrangère du grand livre vers `deposits` : le lien est `ledger_entries.ref_type = 'deposit'` et `ref_id = deposits.id` (doc 07), plus `deposits.ledger_entry_id`.
+
+```sql
+-- migrate:up
+CREATE TABLE deposits (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id             uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  client_key          uuid NOT NULL,                          -- Idempotency-Key envoyée par le joueur
+  request_hash        bytea NOT NULL,                         -- sha256(method|network|amount) : détecte une clé rejouée avec un autre corps
+  method              text NOT NULL,                          -- 'softpay' | 'checkout' (repli, doc 08 § 9)
+  network             text,                                   -- code SasPay ; NULL seulement pour 'checkout'
+  amount              bigint NOT NULL,                        -- XOF entier = montant crédité
+  status              text NOT NULL DEFAULT 'INITIATING',
+  reason              text,                                   -- motif d'un FAILED ou d'un REVIEW
+  saspay_payment_id   uuid,                                   -- id de transaction SasPay (une fois connu)
+  provider_session_id uuid,                                   -- id de session de checkout (repli)
+  redirect_url        text,                                   -- checkout_url renvoyée par SasPay (https:)
+  provider_reference  text,                                   -- external_reference de /verify/
+  debited_amount      bigint,                                 -- ce que le joueur a payé (montant + frais), après /verify/
+  fee_amount          bigint,                                 -- debited_amount − amount
+  otp_attempts        smallint NOT NULL DEFAULT 0,            -- confirm-otp (réseaux after_push)
+  otp_confirmed_at    timestamptz,                            -- confirm-otp accepté par SasPay (le crédit, lui, attend /verify/)
+  ledger_entry_id     uuid REFERENCES ledger_entries(id),
+  expires_at          timestamptz,
+  last_verified_at    timestamptz,
+  credited_at         timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT deposits_client_key UNIQUE (user_id, client_key),
+  CONSTRAINT deposits_saspay_payment_id_key UNIQUE (saspay_payment_id),
+  CONSTRAINT deposits_provider_session_id_key UNIQUE (provider_session_id),
+  CONSTRAINT deposits_method_valid CHECK (method IN ('softpay','checkout')),
+  CONSTRAINT deposits_status_valid CHECK (status IN ('INITIATING','PENDING','CREDITED','FAILED','EXPIRED','REVIEW')),
+  CONSTRAINT deposits_network_format CHECK (network IS NULL OR network ~ '^[a-z]+(_[a-z]+)?$'),
+  CONSTRAINT deposits_network_by_method CHECK ((method = 'softpay') = (network IS NOT NULL)),
+  CONSTRAINT deposits_amount_valid CHECK (amount > 0 AND amount <= 1000000000),      -- borne technique ; min/max métier dans l'application (doc 08 § 1)
+  CONSTRAINT deposits_request_hash_len CHECK (octet_length(request_hash) = 32),
+  CONSTRAINT deposits_redirect_url_len CHECK (redirect_url IS NULL OR char_length(redirect_url) <= 2048),
+  CONSTRAINT deposits_reason_valid CHECK (reason IS NULL OR reason IN (
+    'initiation_failed','initiation_timeout','provider_failed','provider_cancelled',
+    'amount_mismatch','net_mismatch','currency_mismatch','direction_mismatch','decimal_amount','late_success_after_failure')),
+  CONSTRAINT deposits_reason_by_status CHECK ((status IN ('FAILED','REVIEW')) = (reason IS NOT NULL)),
+  CONSTRAINT deposits_pending_has_expiry CHECK (status <> 'PENDING' OR expires_at IS NOT NULL),
+  CONSTRAINT deposits_pending_has_provider_id CHECK (status NOT IN ('PENDING','CREDITED') OR saspay_payment_id IS NOT NULL OR provider_session_id IS NOT NULL),
+  CONSTRAINT deposits_credited_complete CHECK ((status = 'CREDITED') = (ledger_entry_id IS NOT NULL AND credited_at IS NOT NULL AND saspay_payment_id IS NOT NULL AND debited_amount IS NOT NULL AND fee_amount IS NOT NULL)),
+  CONSTRAINT deposits_fee_valid CHECK (fee_amount IS NULL OR (debited_amount IS NOT NULL AND fee_amount = debited_amount - amount AND fee_amount >= 0)),
+  CONSTRAINT deposits_otp_attempts_range CHECK (otp_attempts BETWEEN 0 AND 3)
+);
+CREATE INDEX deposits_user_created_idx ON deposits (user_id, created_at DESC);
+CREATE INDEX deposits_unsettled_idx    ON deposits (status, created_at) WHERE status IN ('INITIATING','PENDING','EXPIRED');
+
+-- Garde : colonnes immuables, transitions de la machine d'état (doc 08 § 4), états finaux figés, ni DELETE ni TRUNCATE.
+CREATE FUNCTION deposits_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'UPDATE' THEN RAISE EXCEPTION 'deposits : % interdit', TG_OP; END IF;
+  IF NEW.id <> OLD.id OR NEW.user_id <> OLD.user_id OR NEW.client_key <> OLD.client_key
+     OR NEW.request_hash <> OLD.request_hash OR NEW.method <> OLD.method
+     OR NEW.network IS DISTINCT FROM OLD.network OR NEW.amount <> OLD.amount OR NEW.created_at <> OLD.created_at THEN
+    RAISE EXCEPTION 'deposits : colonne immuable';
+  END IF;
+  IF (OLD.saspay_payment_id IS NOT NULL AND NEW.saspay_payment_id IS DISTINCT FROM OLD.saspay_payment_id)
+     OR (OLD.provider_session_id IS NOT NULL AND NEW.provider_session_id IS DISTINCT FROM OLD.provider_session_id) THEN
+    RAISE EXCEPTION 'deposits : identifiant SasPay déjà posé';
+  END IF;
+  IF NEW.status <> OLD.status AND NOT (
+        (OLD.status = 'INITIATING' AND NEW.status IN ('PENDING','FAILED'))
+     OR (OLD.status = 'PENDING'    AND NEW.status IN ('CREDITED','FAILED','EXPIRED','REVIEW'))
+     OR (OLD.status = 'EXPIRED'    AND NEW.status IN ('CREDITED','REVIEW'))
+     OR (OLD.status = 'FAILED'     AND NEW.status = 'REVIEW')) THEN
+    RAISE EXCEPTION 'deposits : transition % -> % interdite', OLD.status, NEW.status;
+  END IF;
+  IF NEW.status = OLD.status AND OLD.status IN ('CREDITED','FAILED','REVIEW')
+     AND (to_jsonb(NEW) - 'updated_at' - 'last_verified_at') IS DISTINCT FROM (to_jsonb(OLD) - 'updated_at' - 'last_verified_at') THEN
+    RAISE EXCEPTION 'deposits : état final figé (%)', OLD.status;
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+CREATE TRIGGER deposits_guard_row         BEFORE UPDATE OR DELETE ON deposits FOR EACH ROW       EXECUTE FUNCTION deposits_guard();
+CREATE TRIGGER deposits_guard_no_truncate BEFORE TRUNCATE         ON deposits FOR EACH STATEMENT EXECUTE FUNCTION deposits_guard();
+
+-- Webhooks SasPay reçus et authentifiés : dédoublonnage et trace (aucun corps conservé, aucune donnée personnelle).
+CREATE TABLE webhook_events (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  dedupe_key        text NOT NULL,                            -- '<event>:<data.id>'
+  event             text NOT NULL,
+  saspay_payment_id uuid NOT NULL,
+  body_sha256       bytea NOT NULL,
+  signed_at         timestamptz NOT NULL,                     -- X-Webhook-Timestamp
+  attempts          integer NOT NULL DEFAULT 1,               -- livraisons reçues (SasPay en fait jusqu'à 5)
+  enqueued_at       timestamptz,                              -- NULL tant que la mise en file n'a pas réussi
+  processed_at      timestamptz,
+  outcome           text,
+  received_at       timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT webhook_events_dedupe_key_key UNIQUE (dedupe_key),
+  CONSTRAINT webhook_events_event_format CHECK (event ~ '^transaction\.[a-z_]{1,30}$'),
+  CONSTRAINT webhook_events_dedupe_len CHECK (char_length(dedupe_key) <= 100),
+  CONSTRAINT webhook_events_sha_len CHECK (octet_length(body_sha256) = 32),
+  CONSTRAINT webhook_events_outcome_valid CHECK (outcome IS NULL OR outcome IN ('settled','unknown_payment','ignored'))
+);
+CREATE INDEX webhook_events_received_idx ON webhook_events (received_at);
+
+-- migrate:down
+-- Destructeur : réservé au local et aux tests, jamais en production.
+DROP TABLE webhook_events;
+DROP TABLE deposits;
+DROP FUNCTION deposits_guard();
+```
+
+Notes :
+- **`amount` est le montant crédité** ; `debited_amount` (ce que le joueur a payé, frais compris) et `fee_amount` ne sont connus qu'après `/verify/` `SUCCESS`. Le minimum (2 000) et le maximum (1 000 000) du doc 08 § 1 sont des **paramètres de l'application** (`packages/shared/src/limits.ts`), pas des contraintes SQL (changer un plafond ne doit pas exiger une migration) ; la base ne garde que la borne technique de 10⁹.
+- **`request_hash`** = `sha256("<method>|<network>|<amount>")` : une `Idempotency-Key` rejouée avec un autre corps est détectée (`409 idempotency_conflict`) sans stocker la requête.
+- **Le téléphone du joueur n'est pas copié** (le dépôt se paie depuis le numéro du compte) : l'appel SasPay le lit dans `users`. Les numéros d'un utilisateur ne changent pas en L4.
+- `webhook_events` ne contient **ni corps ni numéro** : seulement de quoi dédoublonner et tracer (`body_sha256`). `outcome = 'ignored'` est réservé aux messages sans effet (dépôt déjà final).
+- Les `REVOKE` du rôle applicatif sur `deposits` (aucun `DELETE`) rejoignent ceux du grand livre à la création de l'infrastructure (I-06) ; les triggers valent déjà pour tout rôle.
+
 ## 3. Règles d'usage (applicatives)
 
 - **Création d'un compte** (doc 06 § 3) : `INSERT INTO users … ON CONFLICT (phone_e164) DO NOTHING`, puis `SELECT`. `users` et `auth_identities` sont créés dans la **même transaction** que la session et l'audit.
@@ -326,6 +444,8 @@ Les droits SQL du rôle applicatif (`REVOKE …`) sont posés à la création de
 - **Événements d'audit L1** : `auth.otp_started`, `auth.otp_verified`, `auth.otp_failed`, `auth.otp_locked`, `auth.login`, `auth.logout`, `user.created`, `user.profile_completed`, et `auth.login_refused` (compte suspendu, ajouté en L1). `auth.otp_failed`/`auth.otp_locked` ne sont écrits que pour un code faux sur un défi existant et actif. `metadata` ne contient que : `country`, `phoneMasked`, `challengeId`, `attemptsLeft`. Le téléphone n'y figure **jamais** en clair.
 - **Purge** (cron horaire `0 * * * *`, doc 14 § 3) : `DELETE FROM otp_challenges WHERE created_at < now() - interval '24 hours'` ; `DELETE FROM sessions WHERE absolute_expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days'`. `audit_log` n'est jamais purgé automatiquement (durée de conservation à fixer avec le juridique, hors périmètre).
 - **Grand livre (L3)** : on n'écrit dans `ledger_*` que par `postEntry()` (doc 07 § 4) ; aucun `UPDATE` de `balance`, aucune suppression, aucune correction directe : une erreur se corrige par une écriture d'ajustement. Les comptes d'un utilisateur naissent avec lui (trigger `users_ledger_accounts`). Les montants sont des `bigint` lus avec `parseBigint` (doc 02 § 4).
+- **Dépôts (L4)** : un dépôt ne change d'état que par `settleDeposit()` (doc 08 § 7) ou, à sa création, par le service de dépôt ; toujours `SELECT … FOR UPDATE` puis relecture de l'état, dans la même transaction que l'écriture du grand livre. **Événements d'audit L4** : `deposit.created`, `deposit.credited`, `deposit.failed`, `deposit.expired`, `deposit.review` (métadonnées : `depositId`, `network`, `amount` ; **jamais** de numéro ni d'OTP).
+- **Purge (L4)** : cron horaire, `DELETE FROM webhook_events WHERE received_at < now() - interval '90 days'`. Les dépôts ne se purgent jamais.
 - **Délais progressifs** : `n` (numéro, 24 h) et `m` (IP, 1 h) se lisent par comptage sur `otp_challenges` (index ci-dessus) ; la purge à 24 h couvre ces fenêtres. Les statistiques par pays se lisent dans les logs `otp.volume`, pas par un index dédié.
 
 ## 4. Critères d'acceptation (→ tests de migration et d'intégration)
@@ -353,6 +473,15 @@ Les droits SQL du rôle applicatif (`REVOKE …`) sont posés à la création de
 19. *(L3)* **Étant donné** une `idempotency_key` en double ou mal formée, un ajustement sans `note`, un `kind` inconnu, **alors** refusé.
 20. *(L3)* **Étant donné** un montant de 0 ou de valeur absolue > 10¹², **alors** refusé.
 
+21. *(L4)* **Étant donné** `up`, `rollback`, `up`, **alors** `deposits` et `webhook_events` sont recréées vides.
+22. *(L4)* **Étant donné** un dépôt `PENDING` sans `expires_at`, ou sans identifiant SasPay (ni session), **alors** refusé ; un dépôt `CREDITED` sans écriture, sans `credited_at`, `debited_amount` ou `fee_amount` (ou l'inverse : une écriture sur un dépôt non `CREDITED`), **alors** refusé ; `FAILED`/`REVIEW` sans `reason` (ou `reason` sur un autre état), **alors** refusé.
+23. *(L4)* **Étant donné** un `UPDATE` de `amount`, `user_id`, `network`, `method`, `client_key` ou `request_hash`, ou le changement d'un identifiant SasPay déjà posé, **alors** exception ; un `DELETE` ou `TRUNCATE`, **alors** exception (y compris avec le rôle propriétaire).
+24. *(L4)* **Étant donné** les transitions du doc 08 § 4, **alors** seules celles-ci sont acceptées (`INITIATING → PENDING|FAILED`, `PENDING → CREDITED|FAILED|EXPIRED|REVIEW`, `EXPIRED → CREDITED|REVIEW`, `FAILED → REVIEW`) ; toute autre (`PENDING → INITIATING`, `CREDITED → *`, `FAILED → CREDITED`…) lève une exception.
+25. *(L4)* **Étant donné** un dépôt `CREDITED`, `FAILED` ou `REVIEW`, **alors** seuls `last_verified_at` et `updated_at` peuvent encore changer.
+26. *(L4)* **Étant donné** deux dépôts du même joueur avec la même `client_key`, ou deux dépôts avec le même `saspay_payment_id`, **alors** le second est refusé ; la même `client_key` pour deux joueurs est acceptée.
+27. *(L4)* **Étant donné** un `network` en majuscules ou mal formé, un montant ≤ 0 ou > 10⁹, un `method='softpay'` sans réseau ou un `method='checkout'` avec réseau, **alors** refusé.
+28. *(L4)* **Étant donné** deux `INSERT` de `webhook_events` avec la même `dedupe_key`, **alors** le second est refusé ; un `event` hors `transaction.*` ou un `outcome` inconnu est refusé.
+
 ## 5. Interdits
 
 - Ne jamais stocker un code OTP, un jeton de session, une IP ni un numéro de téléphone dans `audit_log.metadata` en clair.
@@ -360,3 +489,4 @@ Les droits SQL du rôle applicatif (`REVOKE …`) sont posés à la création de
 - Ne jamais dupliquer la liste des pays dans une contrainte SQL.
 - Ne jamais écrire dans `ledger_*` hors `postEntry()`, ni désactiver un trigger du grand livre, ni corriger un solde par `UPDATE`.
 - Ne jamais supprimer un utilisateur (`ON DELETE RESTRICT`) : la suppression de compte relève d'une procédure juridique (hors périmètre).
+- *(L4)* Ne jamais supprimer ni modifier directement un dépôt (états finaux figés) ; ne jamais stocker le corps d'un webhook, un OTP de paiement ni un numéro de téléphone dans `deposits`, `webhook_events` ou leurs métadonnées d'audit.

@@ -60,10 +60,10 @@ Légende : ✅ entièrement faisable · 🟡 faisable en local, validation réel
 
 ## 5. Prochaine étape
 
-L0 à L3 sont terminés. **À décider par le porteur du projet** : poursuivre avec **L4** (dépôts SasPay, ordre du doc 17) ou avec **L6** (socle de jeux + Envol, si l'inversion du § 4 est validée).
+L0 à L3 sont terminés. Le porteur du projet a choisi de poursuivre avec **L4** (7/12/2026) et fourni ses montants.
 
-- **L4** : docs à rédiger puis faire valider avant de coder : 08 (paiements SasPay), copie de la doc SasPay dans `docs/vendor/saspay/` (il faut pouvoir joindre `docs.saspay.me`, sinon le porteur du projet la fournit), compléments 04 (`deposits`, `webhook_events`) et 05, 11 (caisse). Décisions attendues : montants minimum et maximum de dépôt.
-- **L6** : docs 09 (socle des jeux) et 10 (fiche d'Envol complète), compléments 04 (`game_rounds`, `bets`) et 05. Décisions attendues : mise minimum et maximum, gain maximum, RTP d'Envol.
+- **L4 — docs rédigés, en attente de validation** (7/12/2026) : `docs/specs/08-paiements-saspay.md` (partie dépôt), copie de la doc SasPay dans `docs/vendor/saspay/` (récupérée de `docs.saspay.me`, le 7/12/2026), compléments 04 § 2 quater (`deposits`, `webhook_events`), 05 § 3 quater, 11 § 2 quater (Caisse → Dépôt), 13 § V4 ter, 14 (crons, secrets, I-14). **Valeurs reçues :** dépôt minimum **2 000 XOF**, maximum **1 000 000 XOF**. **Les 10 décisions D-1 à D-10 du doc 08 § 14 sont à confirmer** ; ensuite seulement, le code de L4.
+- **L6** : docs 09 (socle des jeux) et 10 (fiche d'Envol complète), compléments 04 (`game_rounds`, `bets`) et 05. **Valeurs déjà reçues (7/12/2026), à reprendre dans ces docs :** mise minimum **250 XOF**, mise maximum **500 000 XOF**, RTP d'Envol **97 %** (le message disait « L7 » : Envol relève de L6, à confirmer). **Reste à décider :** le gain maximum par pari, et si les bornes de mise valent pour les 5 jeux.
 
 ## 6. Suivi
 

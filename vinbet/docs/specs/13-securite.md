@@ -44,6 +44,17 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [x] (L3) `GET /api/wallet*` : `no-store`, `user_id` pris dans la session uniquement (aucun identifiant de compte ou d'utilisateur accepté du client), aucune référence interne ni note d'ajustement dans les réponses.
 - [x] (L3) `check:invariants` : script en lecture seule, sort en code 1 au premier écart, n'affiche aucune donnée personnelle ; exécuté chaque nuit dès L4 (doc 14 § 3).
 
+### V4 ter — Paiements et webhooks (L4, à valider)
+- [ ] (L4) `POST /api/webhooks/saspay` : signature HMAC-SHA256 sur `"{timestamp}.{corps brut}"`, comparaison en **temps constant**, tolérance **300 s** (passé **et** futur), secret courant puis précédent (rotation) ; en cas d'échec `401` générique, **rien** n'est écrit, ni mis en file, ni journalisé en dehors de la raison (`missing_header | stale | bad_signature`).
+- [ ] (L4) Le webhook est un **signal** : aucune décision (crédit, échec, montant) n'est prise sur son contenu ; seul `GET /payments/{id}/verify/` fait foi (test : webhook `success` forgé avec la bonne signature mais `/verify/` = `PENDING` → aucun crédit).
+- [ ] (L4) Dédoublonnage et idempotence : le même webhook ×5 → un seul message en file et un seul crédit ; deux `settleDeposit` concurrents → un seul crédit (verrou de ligne + clé `deposit:<id>:credit`).
+- [ ] (L4) Contrôles de cohérence avant tout crédit (montant entier, `net_amount` = montant, devise XOF, sens `INBOUND`) ; écart → `REVIEW`, aucun crédit, alerte.
+- [ ] (L4) Adaptateur SasPay : une seule destination (`SASPAY_BASE_URL`), `redirect: 'error'`, délais bornés, pas de log des corps ; `APP_ENV` et URL de base cohérents (production ↔ live, staging ↔ sandbox) sinon refus de démarrer ; la clé `PAYIN` n'est jamais dans le front, les réponses, les logs ni l'audit.
+- [ ] (L4) `redirectUrl` renvoyée au front : `https:` seulement (hors local), ≤ 2 048 caractères, sans identifiants ; le front ne redirige jamais sans geste de l'utilisateur et ne rend jamais un texte de SasPay en HTML.
+- [ ] (L4) OTP de paiement (avant/après push) : jamais stocké, journalisé ni audité ; 3 essais de confirmation par dépôt ; création de dépôts limitée (10/h, 3 ouverts) pour freiner le *card testing* et l'abus de pushs USSD.
+- [ ] (L4) Un joueur ne lit et n'agit que sur **ses** dépôts (`404` indiscernable) ; le numéro débité est toujours celui du compte.
+- [ ] (L4) Rapprochement quotidien : orphelin SasPay, crédit sans contrepartie ou statut divergent → alerte, **jamais** de crédit automatique en dehors de `settleDeposit`.
+
 ### V5 — Validation des entrées
 - [x] (L0) Format d'erreur unique ; aucune erreur interne exposée (`internal_error` générique).
 - [x] (L1) Tout corps/paramètre passe par un schéma Valibot **strict** (`strictObject`), taille de corps ≤ 4 Ko sur l'auth ; Unicode normalisé NFC pour les noms.
@@ -86,6 +97,7 @@ Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (délais progressi
 | `TURNSTILE_SECRET_KEY` | L1 | idem | À la demande |
 | `SMS_PROVIDER_API_KEY` | L1 | idem | Selon le fournisseur |
 | `SASPAY_PAYIN_KEY`, `SASPAY_WEBHOOK_SECRET` | L4 | Worker | À la demande ; le secret de webhook n'est affiché qu'une fois |
+| `SASPAY_WEBHOOK_SECRET_PREVIOUS` *(optionnel)* | L4 | Worker | Posé pendant une rotation du secret de webhook (SasPay ne réaffiche jamais l'ancien) : accepté en plus du courant, **retiré** après la rotation |
 | `PAYOUT_ORDER_HMAC_KEY` | L5 | Worker **et** relais | Rotation coordonnée |
 | `SASPAY_PAYOUT_KEY` | L5 | **relais seul** (`/etc/vinbet/payout-relay.env`, `0600`) | À la demande |
 
@@ -102,9 +114,11 @@ Durcissement défini au doc 14 § 8 (aucun port entrant, `ufw`, SSH par clés, u
 - [ ] (L1) Brute force : 6ᵉ essai refusé ; défi remplacé invalide ; défi réutilisé refusé ; délais de renvoi progressifs respectés.
 - [ ] (L1) Fixation de session : le cookie après connexion diffère de tout cookie antérieur.
 - [ ] (L1) `npm audit --audit-level=high` sans échec (déjà en CI).
+- [ ] (L4) Tests de sécurité du § V4 ter : signature fausse / horodatage à 301 s / en-tête manquant → `401` sans effet ; webhook forgé sans effet financier ; ×5 → un crédit ; aucun OTP, signature, clé ni corps de webhook dans les logs capturés d'un parcours de dépôt complet ; garde `APP_ENV` ↔ URL SasPay.
 
 ## 9. Interdits
 - Ne jamais désactiver une règle de sécurité pour « faire passer » un test ; ne jamais ajouter `unsafe-inline`/`unsafe-eval` pour les scripts.
 - Ne jamais exposer la base (Data API Supabase désactivée, pas de clé `anon`) ni le relais sur un port public.
 - Ne jamais logguer : OTP, jetons, clés, cookies, signatures, IP en clair ; numéros toujours masqués.
 - Ne jamais faire confiance à un identifiant d'utilisateur venant du client ; ne jamais mettre en cache `/api/*` (sauf catalogue public).
+- Ne jamais décider d'un crédit sur le contenu d'un webhook ; ne jamais exempter une autre route que `/api/webhooks/saspay` du contrôle d'`Origin`.

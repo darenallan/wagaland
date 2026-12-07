@@ -122,13 +122,13 @@ Tâches planifiées :
 
 | Cron | Rôle | Lot |
 |---|---|---|
-| `*/5 * * * *` | Contrôle de santé interne (`SELECT 1`, log `error` si échec) ; réconciliation des dépôts et retraits `PENDING` de plus de 3 min via `/verify/` | L0 / L4 |
-| `0 * * * *` | Expiration des intentions abandonnées (dépôts `PENDING` de plus de 24 h → `EXPIRED`), purge des OTP et sessions expirés | L1 / L4 |
+| `*/5 * * * *` | Contrôle de santé interne (`SELECT 1`, log `error` si échec) ; réconciliation des dépôts (L4, doc 08 § 8 : `PENDING` de plus de 3 min via `/verify/`, expiration à 1 h, rejeu des `INITIATING`, `EXPIRED` récents) et des retraits `PENDING` (L5) | L0 / L4 |
+| `0 * * * *` | Purge des OTP et sessions expirés (L1) et des `webhook_events` de plus de 90 jours (L4). *L'expiration des dépôts `PENDING` se fait dans la tâche `*/5` (1 h, doc 08 § 1), plus fine que l'ancienne version « 24 h » de ce document.* | L1 / L4 |
 | `0 3 * * *` | Rapprochement quotidien avec `GET /transactions/` de SasPay + vérification des invariants du grand livre, rapport en cas d'écart | L4 |
 
 ## 4. Variables et secrets
 
-**Variables** (non secrètes, dans `wrangler.jsonc`) : `APP_ENV`, `APP_ORIGIN`, `LOG_LEVEL`, `APP_VERSION` (SHA du commit, injecté au déploiement), `THEME_AB` (`on`/`off` : interrupteur d'arrêt de l'A/B des thèmes), `SMS_PROVIDER`, `SASPAY_BASE_URL`, `PAYOUT_RELAY_URL`, `TURNSTILE_SITE_KEY` (aussi injectée au build du web en `PUBLIC_TURNSTILE_SITE_KEY`).
+**Variables** (non secrètes, dans `wrangler.jsonc`) : `APP_ENV`, `APP_ORIGIN`, `LOG_LEVEL`, `APP_VERSION` (SHA du commit, injecté au déploiement), `THEME_AB` (`on`/`off` : interrupteur d'arrêt de l'A/B des thèmes), `SMS_PROVIDER`, `SASPAY_BASE_URL`, `SASPAY_CUSTOMER_EMAIL_DOMAIN` (domaine de l'e-mail technique exigé par SasPay, doc 08 § 5.1 ; `vinbet.test` en local, `<a-completer>` ailleurs, I-14), `PAYOUT_RELAY_URL`, `TURNSTILE_SITE_KEY` (aussi injectée au build du web en `PUBLIC_TURNSTILE_SITE_KEY`).
 
 **Secrets du Worker** (`wrangler secret put <NOM> --env <env>` ; en local dans `apps/api/.dev.vars`, ignoré par Git) :
 
@@ -139,6 +139,7 @@ Tâches planifiées :
 | `SMS_PROVIDER_API_KEY` | Envoi des SMS | L1 |
 | `SASPAY_PAYIN_KEY` | Clé SasPay de scope **PAYIN** uniquement | L4 |
 | `SASPAY_WEBHOOK_SECRET` | Vérification des webhooks (affiché **une seule fois** par SasPay : le copier immédiatement) | L4 |
+| `SASPAY_WEBHOOK_SECRET_PREVIOUS` | *(optionnel, rotation uniquement)* ancien secret de webhook, accepté en plus du courant le temps de la bascule | L4 |
 | `PAYOUT_ORDER_HMAC_KEY` | Signature des ordres de payout (partagé avec le relais) | L5 |
 | `PAYOUT_RELAY_ACCESS_CLIENT_ID` / `PAYOUT_RELAY_ACCESS_CLIENT_SECRET` | Jeton de service Cloudflare Access pour joindre le relais | L5 |
 
@@ -275,4 +276,5 @@ Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Acce
 | I-11 | Clé SasPay sandbox scope PAYOUT + VPS (fournisseur, IP fixe) + IP déclarée dans la whitelist SasPay | Relais de payout | L5 en staging | à compléter |
 | I-12 | Compte SasPay **Live** : clés PAYIN et PAYOUT, webhook prod, IP du VPS prod whitelistée | Production | Avant la mise en production | à compléter |
 | I-13 | Stockage des sauvegardes `pg_dump` (bucket R2) | § 5 | L9 | à compléter |
+| I-14 | **Domaine** de l'adresse e-mail technique exigée par SasPay pour chaque paiement (`u-<uuid>@<domaine>`) : un domaine que le porteur du projet contrôle (de préférence celui de l'application) ; aucun e-mail n'y est envoyé par VinBet | `SASPAY_CUSTOMER_EMAIL_DOMAIN` | L4 en staging | à compléter |
 

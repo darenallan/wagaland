@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — en attente de validation** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -12,7 +12,9 @@
 | `/` | Accueil : en-tête (« Bonjour {prénom} », lien **Portefeuille** dès L3, Se déconnecter) + **catalogue des jeux** | `ACTIVE` | L1, L2 |
 | `/jeux/[slug]` | Page d'un jeu | `ACTIVE` | L2 |
 | `/portefeuille` | Solde et historique | `ACTIVE` | L3 |
-| `/caisse/depot`, `/caisse/retrait` | Caisse (surface claire, DF-34) | `ACTIVE` | L4, L5 |
+| `/caisse/depot` | Caisse → Dépôt : montant, réseau, (code), paiement (surface claire, DF-34) | `ACTIVE` | L4 |
+| `/caisse/depot/[id]` | Suivi d'un dépôt (attente, résultat) ; **c'est aussi l'URL de retour** après une redirection SasPay | `ACTIVE` | L4 |
+| `/caisse/retrait` | Caisse → Retrait | `ACTIVE` | L5 |
 
 Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 § 1) : aucune page protégée n'est rendue tant que la session n'est pas connue. Une route inconnue affiche la page « introuvable » (`+error.svelte`) avec un lien vers `/`.
 
@@ -53,6 +55,42 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 - **Aucun bouton de dépôt ou de retrait en L3** (la caisse arrive en L4 et L5) : pas de lien mort. Un seul `h1` « Portefeuille » ; lien « ← Retour » vers `/`.
 - Accueil : un lien « Portefeuille » dans l'en-tête, **sans** solde (aucun appel supplémentaire sur l'accueil).
 
+## 2 quater. Écrans du lot L4 — Caisse → Dépôt (à valider)
+
+Surface **claire** (DF-34), mobile d'abord. Données : doc 05 § 3 quater. **Aucun stockage** (pas de `localStorage`) : l'identifiant du dépôt est dans l'URL, tout le reste se relit de l'API. Un seul `h1` par écran, lien « ← Retour ».
+
+### Dépôt `/caisse/depot`
+1. **Chargement** de `GET /api/deposit/options` ; erreur → `StatePanel` + « Réessayer ». À l'ouverture, **une** `Idempotency-Key` (UUID) est générée et conservée **en mémoire** ; elle est renouvelée après tout dépôt terminé ou toute modification de montant/réseau suivie d'un nouvel envoi réussi.
+2. **Montant** : champ numérique (`inputmode="numeric"`, chiffres seulement, espaces tolérés à la saisie), aide « De 2 000 à 1 000 000 FCFA » (valeurs de `min`/`max` de l'API, jamais en dur) ; **raccourcis** 2 000 · 5 000 · 10 000 · 25 000 · 50 000 (filtrés par la plage du réseau choisi). Un montant hors plage du réseau (ex. 500 000 pour Orange CI) affiche l'erreur **sous le champ**, `aria-describedby`, sans appel réseau.
+3. **Réseau** : un groupe de **boutons radio** (nom de l'opérateur, jamais déduit du numéro) listant `networks` ; aucun préselectionné si plusieurs ; un seul réseau (Niger) est présélectionné. Sous la liste, pour le Niger : « Seuls les comptes Airtel Money sont pris en charge au Niger pour le moment. » (`fr.ts`, déclenché par `notice = "airtel_only"`).
+4. **Numéro débité** : rappel **non modifiable** « Paiement depuis le {numéro masqué du compte} » (DF-23, doc 08 § 2).
+5. **Code de pré-paiement** (réseau `otp = before_payment`, Orange BF/CI) : bloc explicatif **avant** le bouton, avec `otpInstructions` (texte brut, jamais `{@html}`), puis champ « Code de paiement » (`inputmode="numeric"`, `autocomplete="one-time-code"`, 4 à 8 chiffres). Le code n'est jamais conservé : le champ est vidé après envoi, succès ou échec.
+6. **Frais** : ligne « Frais estimés : environ {x} FCFA — vous paierez environ {montant + x} FCFA » calculée par `estimateDepositFee` (module partagé) ; si le calcul est impossible, ligne remplacée par « Des frais de l'opérateur peuvent s'ajouter. » Le montant crédité (« Vous recevrez {montant} FCFA ») est toujours affiché.
+7. **Bouton « Payer {montant} FCFA »** (désactivé tant que le formulaire est invalide ou en cours d'envoi, `aria-busy`) → `POST /api/deposits`, puis navigation vers `/caisse/depot/{id}` (`replace`, pour que « Retour » ne rejoue pas le formulaire).
+8. **Repli** (`checkoutFallback`) : si la liste est vide ou `degraded`, bouton secondaire « Payer sur la page sécurisée » (sans réseau ni code) → même route, sans `network`. Message d'état « Certains moyens de paiement sont momentanément indisponibles. » si `degraded`.
+9. Erreurs d'API : le `message` du catalogue sous le formulaire (`role="alert"`, focus), jamais un détail technique ; `409 too_many_open_deposits` ajoute un lien « Voir mes dépôts en attente » seulement s'il existe un id connu (sinon texte seul).
+
+### Suivi `/caisse/depot/[id]`
+Chargé par `GET /api/deposits/:id` ; 404 → « Dépôt introuvable » + retour. Selon `status` et `nextAction` :
+
+| Situation | Affichage |
+|---|---|
+| `PENDING` + `nextAction = redirect` | Titre « Terminez votre paiement », bouton **« Continuer vers le paiement »** (lien `https:` en `rel="noopener noreferrer"`, ouverture dans le même onglet ; **jamais** de redirection automatique sans geste, pour éviter l'ouverture bloquée et les pertes de contexte). Après le paiement, SasPay ramène sur cette même page. |
+| `PENDING` + `nextAction = confirm_otp` | Titre « Confirmez avec le code reçu par SMS », champ code (4 à 8 chiffres) + bouton « Confirmer » → `POST …/confirm-otp` ; erreur `422` : « Code incorrect ou expiré. » ; `409 otp_attempts_exceeded` : message et lien « Faire un nouveau dépôt ». |
+| `PENDING` + `wait` | Titre « Validez le paiement sur votre téléphone », consigne « Une demande vient d'être envoyée au {numéro masqué}. Validez-la avec votre code secret. » ; indicateur d'attente (`role="status"`, fixe si `prefers-reduced-motion`) ; bouton secondaire **« J'ai payé, vérifier »** (→ `refresh`). |
+| `CREDITED` | « Dépôt confirmé : +{montant} FCFA », « Frais payés : {fee} FCFA » si `fee > 0`, « Nouveau solde » **relu** par `GET /api/wallet` (jamais calculé), boutons « Voir le portefeuille » et « Jouer ». |
+| `FAILED` | « Le paiement n'a pas abouti. Aucun montant n'a été crédité. » + bouton « Réessayer » (→ `/caisse/depot`, nouvelle clé). Aucune cause détaillée (pas de distinction solde/refus). |
+| `EXPIRED` | « Nous n'avons pas reçu votre paiement. S'il a été débité, il sera crédité automatiquement dans les prochaines heures. » + « Faire un nouveau dépôt ». |
+| `REVIEW` | « Votre dépôt est en cours de vérification. Contactez le support si votre solde n'évolue pas. » (aucun détail). |
+
+- **Interrogation** : `GET` toutes les **3 s** pendant les 2 premières minutes, puis toutes les **10 s** ; `POST …/refresh` **toutes les 15 s** tant que `PENDING` (la première fois après 15 s, jamais en parallèle d'un `GET`). On arrête à l'état final, à la navigation ou quand l'onglet est caché (`visibilitychange`, reprise immédiate au retour). Après **10 minutes** d'attente, texte « Toujours en attente. Vous pouvez quitter cette page : votre solde sera crédité automatiquement. » (l'interrogation continue à 30 s). Les erreurs réseau n'interrompent pas l'interrogation et n'affichent pas d'erreur tant qu'un état valide est connu (bandeau « Connexion instable » discret).
+- **Retour de SasPay** : l'utilisateur revient sur cette URL avec sa session (cookie `SameSite=Lax`, navigation de premier niveau). Sans session valide, la garde renvoie vers `/connexion` puis revient sur la page (paramètre `redirect` interne validé : chemin relatif commençant par `/caisse/depot/`, jamais d'URL externe).
+- Changement d'état annoncé au lecteur d'écran (`aria-live="polite"`), focus déplacé sur le titre de l'état.
+
+### Points d'entrée
+- `/portefeuille` : bouton principal **« Déposer »** (remplace l'absence de bouton de L3) → `/caisse/depot`. Aucun bouton « Retirer » avant L5.
+- Si le solde vient d'un dépôt crédité, le portefeuille l'affiche déjà (doc 11 § 2 ter) : aucune notification particulière.
+
 ## 3. Composants (`apps/web/src/lib/components/`)
 
 | Composant | Rôle |
@@ -63,6 +101,9 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 | `StatePanel.svelte` | Chargement, vide, erreur (`role="status"` / `role="alert"`) |
 | `BalanceCard.svelte` *(L3)* | Bloc solde (props : `Wallet`) |
 | `TransactionList.svelte` *(L3)* | Liste d'opérations (props : `WalletTransaction[]`) |
+| `NetworkPicker.svelte` *(L4)* | Groupe radio des réseaux (props : `networks`, `value`) |
+| `AmountField.svelte` *(L4)* | Montant, raccourcis, erreur de plage (props : `min`, `max`, `value`) |
+| `DepositStatus.svelte` *(L4)* | Un état du suivi (props : `Deposit`, callbacks `onRefresh`, `onConfirmOtp`) |
 | `Turnstile.svelte`, `LegalNotice.svelte` | Déjà livrés (L1) |
 
 Les composants ne contiennent **aucun** texte en dur (tout vient de `lib/i18n/fr.ts`) ni couleur (variables `--vb-*` des deux thèmes).
@@ -120,6 +161,17 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 13. *(L3)* **Étant donné** la déconnexion, **alors** aucun solde ne reste dans `localStorage`, `sessionStorage` (hors clés SvelteKit) ni dans le cache HTTP (en-tête `no-store`, requête rejouée sans cache) ; test unitaire : `formatSignedXof(5000) = "+5 000 FCFA"`, `formatSignedXof(-1000) = "−1 000 FCFA"`, `formatSignedXof(0) = "0 FCFA"` (sans signe).
 14. *(L3)* **Étant donné** `/portefeuille` sans session, **alors** redirection vers `/connexion` ; `PENDING_PROFILE` → `/bienvenue` ; aucune erreur de console, navigation au clavier complète, contrastes conformes dans les deux thèmes.
 
+15. *(L4)* **Étant donné** un joueur du Burkina, **quand** il ouvre `/caisse/depot`, **alors** Orange Money et Moov Money sont proposés (aucun présélectionné), l'aide « De 2 000 à 1 000 000 FCFA » vient de l'API et le bouton « Payer » est désactivé tant que le formulaire est invalide.
+16. *(L4)* **Étant donné** un joueur du Niger, **alors** « Airtel Money » est présélectionné et le message DF-07 « Seuls les comptes Airtel Money sont pris en charge au Niger pour le moment. » s'affiche sous la liste.
+17. *(L4)* **Étant donné** Orange Money (pré-paiement), **alors** les consignes USSD de l'API s'affichent **avant** le champ de code et le bouton ; le code est vidé après l'envoi ; `otpInstructions` n'est jamais rendu comme HTML (test avec `<img onerror>`).
+18. *(L4)* **Étant donné** 1 999, 1 000 001 ou 500 001 (réseau plafonné à 500 000), **alors** l'erreur de plage s'affiche sous le champ et aucun appel `POST` n'est émis ; les frais estimés suivent le montant.
+19. *(L4)* **Étant donné** un dépôt `…0` via le faux SasPay, **alors** le suivi passe de « Validez le paiement sur votre téléphone » à « Dépôt confirmé : +5 000 FCFA » sans rechargement et `/portefeuille` affiche le nouveau solde ; `…1` → « Le paiement n'a pas abouti » ; `…9` → l'attente reste affichée.
+20. *(L4)* **Étant donné** un réseau à redirection (faux `wave_ci`), **alors** « Continuer vers le paiement » ouvre la page du faux SasPay, qui ramène sur `/caisse/depot/[id]` ; **étant donné** `wizall_sn`, **alors** le champ de code apparaît et un mauvais code affiche « Code incorrect ou expiré. ».
+21. *(L4)* **Étant donné** un onglet caché puis réaffiché, ou une panne réseau de 20 s, **alors** l'interrogation reprend sans erreur affichée ni requête en double ; à l'état final, plus aucune requête.
+22. *(L4)* **Étant donné** la déconnexion ou la navigation, **alors** aucun montant, code ou identifiant de dépôt ne reste dans `localStorage`/`sessionStorage` ni dans le cache HTTP ; l'`Idempotency-Key` n'est pas persistée.
+23. *(L4)* **Étant donné** un double clic sur « Payer », **alors** une seule requête effective (même clé) et un seul dépôt.
+24. *(L4)* **Étant donné** chaque écran du lot, **alors** aucun texte, nom d'opérateur ou montant limite en dur (tout vient de `fr.ts` et de l'API), aucune erreur de console ni violation CSP, navigation au clavier complète, contrastes conformes dans les deux thèmes, cibles ≥ 44 px.
+
 ## 10. Interdits
 
 - Aucun nom de jeu, texte d'interface ou couleur en dur dans les composants.
@@ -128,3 +180,4 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 - Aucune police ni script externe, sauf Turnstile (`challenges.cloudflare.com`, doc 13 § 1).
 - Aucun contenu juridique rédigé par Claude.
 - *(L3)* Aucun solde ni historique stocké hors de l'état du composant ; aucun calcul de solde côté client (on affiche `available`, `onHold` et `balanceAfter` tels que le serveur les renvoie) ; aucun montant formaté à la main (`formatXof` / `formatSignedXof`).
+- *(L4)* Aucun code de paiement, identifiant de dépôt ou montant stocké hors de l'état du composant et de l'URL ; jamais de redirection automatique vers une URL reçue de l'API sans geste de l'utilisateur ; jamais de `{@html}` sur un texte venant de l'API ; jamais de déduction de l'opérateur depuis le numéro ; jamais de crédit « affiché » avant que l'API renvoie `CREDITED`.

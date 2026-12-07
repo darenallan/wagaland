@@ -12,7 +12,20 @@
     min,
     max,
     touched = false,
-  }: { value: string; min: number; max: number; touched?: boolean } = $props();
+    shortcutValues,
+    fullAmount = null,
+    fullLabel = '',
+  }: {
+    value: string;
+    min: number;
+    max: number;
+    touched?: boolean;
+    /** Raccourcis propres à l'écran (retrait) ; par défaut ceux du dépôt. */
+    shortcutValues?: readonly number[];
+    /** Raccourci « tout le solde » (retrait), affiché seulement s'il est dans la plage. */
+    fullAmount?: number | null;
+    fullLabel?: string;
+  } = $props();
 
   const problem = $derived(amountProblem(value, min, max));
   // Le message « vide » n'apparaît qu'après une première tentative : pas d'erreur sur un champ intact.
@@ -25,7 +38,15 @@
           ? fr.depot.amountEmpty
           : null,
   );
-  const shortcuts = $derived(shortcutsFor(min, max));
+  const shortcuts = $derived(
+    shortcutValues ? shortcutValues.filter((v) => v >= min && v <= max) : shortcutsFor(min, max),
+  );
+  const showFull = $derived(
+    fullAmount !== null &&
+      fullAmount >= min &&
+      fullAmount <= max &&
+      !shortcuts.includes(fullAmount),
+  );
 </script>
 
 <div class="field">
@@ -47,7 +68,7 @@
   {#if message}
     <p id="deposit-amount-error" class="vb-error" role="alert">{message}</p>
   {/if}
-  {#if shortcuts.length > 0}
+  {#if shortcuts.length > 0 || showFull}
     <div class="shortcuts" role="group" aria-label={fr.depot.amountShortcuts}>
       {#each shortcuts as shortcut (shortcut)}
         <button
@@ -60,6 +81,17 @@
           {formatXof(shortcut)}
         </button>
       {/each}
+      {#if showFull && fullAmount !== null}
+        <button
+          type="button"
+          class="vb-btn vb-btn--ghost chip"
+          onclick={() => {
+            value = String(fullAmount);
+          }}
+        >
+          {fullLabel}
+        </button>
+      {/if}
     </div>
   {/if}
 </div>

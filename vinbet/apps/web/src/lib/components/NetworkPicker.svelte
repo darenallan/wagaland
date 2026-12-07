@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { DepositNetworkOption } from '@vinbet/shared/schemas';
   import { fr } from '#lib/i18n/fr.ts';
 
   /**
@@ -9,7 +8,7 @@
   let {
     networks,
     value = $bindable(null),
-  }: { networks: readonly DepositNetworkOption[]; value: string | null } = $props();
+  }: { networks: readonly { code: string; name: string }[]; value: string | null } = $props();
 </script>
 
 <fieldset class="group">

@@ -263,7 +263,7 @@ Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Acce
 
 | # | Information | Où elle sert | Nécessaire pour | Statut |
 |---|---|---|---|---|
-| I-01 | Nom de domaine (prod et `staging.`) | `APP_ORIGIN`, CSP, cookies, Turnstile, tunnel du relais | Déploiement staging (fin L0) | à compléter |
+| I-01 | Nom de domaine (prod et `staging.`) | `APP_ORIGIN`, CSP, cookies, Turnstile, tunnel du relais | Déploiement staging (fin L0) | **prod : `vinbet.vinvest.win` (fourni le 7/12/2026)** ; staging : à confirmer (convention du doc 14 : `staging.<domaine>`) ; zone DNS `vinvest.win` à rattacher à Cloudflare |
 | I-02 | Compte Cloudflare : Account ID + jeton d'API pour le CI (droits limités) | `wrangler deploy`, secrets GitHub | Déploiement staging (fin L0) | à compléter |
 | I-03 | Projets Supabase staging et prod : région, version majeure PostgreSQL, plan du staging (gratuit ou payant) | Base, Docker local aligné | Déploiement staging (fin L0) | à compléter |
 | I-04 | Chaîne de connexion Supabase pour Hyperdrive (connexion directe ou *session pooler* IPv4, **pas** le port 6543) + identifiants des configurations Hyperdrive | `wrangler.jsonc` (`hyperdrive[].id`) | Déploiement staging (fin L0) | à compléter |
@@ -276,5 +276,5 @@ Le Worker appelle le relais avec les en-têtes `CF-Access-Client-Id` et `CF-Acce
 | I-11 | Clé SasPay sandbox scope PAYOUT + VPS (fournisseur, IP fixe) + IP déclarée dans la whitelist SasPay | Relais de payout | L5 en staging | à compléter |
 | I-12 | Compte SasPay **Live** : clés PAYIN et PAYOUT, webhook prod, IP du VPS prod whitelistée | Production | Avant la mise en production | à compléter |
 | I-13 | Stockage des sauvegardes `pg_dump` (bucket R2) | § 5 | L9 | à compléter |
-| I-14 | **Domaine** de l'adresse e-mail technique exigée par SasPay pour chaque paiement (`u-<uuid>@<domaine>`) : un domaine que le porteur du projet contrôle (de préférence celui de l'application) ; aucun e-mail n'y est envoyé par VinBet | `SASPAY_CUSTOMER_EMAIL_DOMAIN` | L4 en staging | à compléter |
+| I-14 | **Domaine** de l'adresse e-mail technique exigée par SasPay pour chaque paiement (`u-<uuid>@<domaine>`) ; aucun e-mail n'y est envoyé par VinBet | `SASPAY_CUSTOMER_EMAIL_DOMAIN` | L4 en staging | **`vinvest.win` (fourni le 7/12/2026)** |
 

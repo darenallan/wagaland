@@ -52,7 +52,7 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 - [ ] (L4) Adaptateur SasPay : une seule destination (`SASPAY_BASE_URL`), `redirect: 'error'`, délais bornés, pas de log des corps ; `APP_ENV` et URL de base cohérents (production ↔ live, staging ↔ sandbox) sinon refus de démarrer ; la clé `PAYIN` n'est jamais dans le front, les réponses, les logs ni l'audit.
 - [ ] (L4) `redirectUrl` renvoyée au front : `https:` seulement (hors local), ≤ 2 048 caractères, sans identifiants ; le front ne redirige jamais sans geste de l'utilisateur et ne rend jamais un texte de SasPay en HTML.
 - [ ] (L4) OTP de paiement (avant/après push) : jamais stocké, journalisé ni audité ; 3 essais de confirmation par dépôt ; création de dépôts limitée (10/h, 3 ouverts) pour freiner le *card testing* et l'abus de pushs USSD.
-- [ ] (L4) Un joueur ne lit et n'agit que sur **ses** dépôts (`404` indiscernable) ; le numéro débité est toujours celui du compte.
+- [ ] (L4) Un joueur ne lit et n'agit que sur **ses** dépôts (`404` indiscernable) ; le numéro débité est saisi par le joueur (pays du compte, mobile valide), jamais renvoyé en clair, et limité à **5 dépôts/heure** tous joueurs confondus pour qu'on ne puisse pas harceler un tiers de demandes USSD.
 - [ ] (L4) Rapprochement quotidien : orphelin SasPay, crédit sans contrepartie ou statut divergent → alerte, **jamais** de crédit automatique en dehors de `settleDeposit`.
 
 ### V5 — Validation des entrées

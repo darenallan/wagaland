@@ -161,11 +161,11 @@ Règles métier, états, SasPay : **doc 08**. Accès `withDb` → `requireSessio
   "networks": [ { "code": "orange_bf", "name": "Orange Money",
                   "otp": "before_payment",                      // none | before_payment | after_push
                   "otpInstructions": "Composez #144*82# …",    // texte brut de SasPay, seulement pour before_payment
-                  "min": 2000, "max": 500000,                  // plage effective de ce réseau
-                  "feeTiers": [ { "from": 0, "to": 500000, "percentMilli": 2500, "fixed": 0, "floor": 50, "cap": null } ] } ] }
+                  "min": 2000, "max": 500000 } ] }             // plage effective de ce réseau (aucun tarif exposé : les frais s'affichent sur la page de paiement)
 
 // Deposit — montants en entiers XOF
 { "id": "…uuid…", "method": "softpay", "network": "orange_bf", "amount": 5000,
+  "phoneMasked": "+226•••••456",         // numéro débité, masqué
   "status": "PENDING",                   // PENDING | CREDITED | FAILED | EXPIRED | REVIEW  (INITIATING est exposé comme PENDING)
   "nextAction": "wait",                  // wait | redirect | confirm_otp | none
   "redirectUrl": null,                   // https: seulement (ou http://localhost en local), si nextAction = redirect
@@ -182,9 +182,9 @@ Règles métier, états, SasPay : **doc 08**. Accès `withDb` → `requireSessio
 
 ### `POST /api/deposits`
 - En-tête **obligatoire** `Idempotency-Key` : UUID généré par le front à l'affichage du formulaire (absent ou mal formé → `400 validation_failed`).
-- Corps (`v.strictObject`) : `{ "amount": 5000, "network": "orange_bf", "otp": "123456" }` ; `network` et `otp` optionnels : `network` absent = **page hébergée** (autorisé seulement si `checkoutFallback`), `otp` = code de **pré-paiement**, obligatoire pour `before_payment`, interdit pour les autres. `amount` : entier ; `otp` : 4 à 8 chiffres.
+- Corps (`v.strictObject`) : `{ "amount": 5000, "network": "orange_bf", "phone": "70 12 34 56", "otp": "123456" }` ; `phone` : **numéro débité**, saisie libre comme à la connexion (1 à 25 caractères), normalisée avec le **pays du compte** (`phone.ts`, doc 03) ; `network` et `otp` optionnels : `network` absent = **page hébergée** (autorisé seulement si `checkoutFallback`), `otp` = code de **pré-paiement**, obligatoire pour `before_payment`, interdit pour les autres. `amount` : entier ; `otp` : 4 à 8 chiffres.
 - `201 Deposit` (créé : `PENDING`, ou, si SasPay n'a pas répondu dans le délai (résultat incertain), exposé `PENDING` avec `nextAction: "wait"` — le cron rejoue avec la même clé, doc 08 §§ 5 et 8) ; rejeu de la même clé et du même corps : `200` avec le même dépôt.
-- `400 validation_failed` · `401` · `403 profile_incomplete` · `409 too_many_open_deposits` · `409 idempotency_conflict` · `422 amount_out_of_range` (`details: { min, max }`) · `422 network_unavailable` · `422 prepayment_otp_required` · `422 deposit_rejected` (refus définitif de SasPay, message générique) · `429 rate_limited` · `503 deposit_provider_unavailable` (SasPay a répondu `5xx`/`429` ou était injoignable après un rejeu, ou réponse inexploitable ; le dépôt est `FAILED`, rien n'est laissé ouvert).
+- `400 validation_failed` · `401` · `403 profile_incomplete` · `409 too_many_open_deposits` · `409 idempotency_conflict` · `422 amount_out_of_range` (`details: { min, max }`) · `422 phone_invalid` / `422 phone_not_mobile` (mêmes codes et messages qu'à la connexion) · `422 network_unavailable` · `422 prepayment_otp_required` · `422 deposit_rejected` (refus définitif de SasPay, message générique) · `429 rate_limited` (10 créations/h par joueur, 5/h par numéro débité) · `503 deposit_provider_unavailable` (SasPay a répondu `5xx`/`429` ou était injoignable après un rejeu, ou réponse inexploitable ; le dépôt est `FAILED`, rien n'est laissé ouvert).
 
 ### `GET /api/deposits/:id`
 `200 Deposit` · `401` · `403 profile_incomplete` · `404 deposit_not_found`. Lecture seule : ne contacte pas SasPay.
@@ -263,11 +263,11 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 23. *(L3)* **Étant donné** un `LedgerError('insufficient_funds')` levé dans une route, **alors** `422 insufficient_funds` ; `idempotency_conflict` → `409` ; `invalid_entry` → `500` générique sans détail.
 
 24. *(L4)* **Étant donné** un joueur du Burkina, **quand** `GET /api/deposit/options`, **alors** 200 avec `orange_bf` (`otp: before_payment`, `otpInstructions` non vide) et `moov_bf`, `min: 2000`, `max: 1000000`, `no-store` ; du Niger : `airtel_ne` seul et `notice: "airtel_only"` ; SasPay injoignable : `degraded: true` et le référentiel statique.
-25. *(L4)* **Étant donné** `POST /api/deposits` valide (`moov_bf`, 5 000), **alors** `201`, `status: PENDING`, `nextAction: wait`, `expiresAt` à +1 h ; **étant donné** la même `Idempotency-Key` et le même corps, **alors** `200` et le même `id` ; avec un corps différent, `409 idempotency_conflict` ; sans l'en-tête, `400`.
-26. *(L4)* **Étant donné** 1 999, 1 000 001, `"5000"`, `5000.5`, `-1`, un champ inconnu, **alors** `400` ou `422 amount_out_of_range` ; **étant donné** `orange_bf` sans `otp`, **alors** `422 prepayment_otp_required` sans appel à SasPay ; un `otp` pour `moov_bf` → `400`.
+25. *(L4)* **Étant donné** `POST /api/deposits` valide (`moov_bf`, 5 000), **alors** `201`, `status: PENDING`, `nextAction: wait`, `expiresAt` à +1 h, `phoneMasked` ; **étant donné** la même `Idempotency-Key` et le même corps, **alors** `200` et le même `id` ; avec un corps différent, `409 idempotency_conflict` ; sans l'en-tête, `400`.
+26. *(L4)* **Étant donné** 1 999, 1 000 001, `"5000"`, `5000.5`, `-1`, un champ inconnu, **alors** `400` ou `422 amount_out_of_range` ; **étant donné** `orange_bf` sans `otp`, **alors** `422 prepayment_otp_required` sans appel à SasPay ; un `otp` pour `moov_bf` → `400` ; un `phone` invalide, non mobile ou d'un autre pays → `422 phone_invalid` / `phone_not_mobile` sans appel à SasPay ; le numéro saisi (et non celui du compte) part dans la requête SasPay.
 27. *(L4)* **Étant donné** un dépôt d'un autre joueur, un id inconnu ou `../x`, **alors** `GET`, `refresh`, `confirm-otp` → `404 deposit_not_found` identique ; sans session `401` ; `PENDING_PROFILE` → `403 profile_incomplete`.
 28. *(L4)* **Étant donné** le webhook, **alors** les cas 2 et 3 du doc 08 § 12 : signature valide ×5 → un crédit ; signature fausse, en-tête manquant, horodatage à 301 s → `401` sans effet ; sans en-tête `Origin` la requête n'est **pas** refusée.
-29. *(L4)* **Étant donné** chaque réponse du § 3 quater, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payment_id`, ni `request_hash`, ni numéro, ni clé) et porte `X-Request-Id` et `no-store`.
+29. *(L4)* **Étant donné** chaque réponse du § 3 quater, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payment_id`, ni `request_hash`, ni numéro en clair, ni clé) et porte `X-Request-Id` et `no-store`.
 
 ## 6. Interdits
 

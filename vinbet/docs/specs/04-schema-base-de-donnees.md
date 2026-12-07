@@ -328,7 +328,8 @@ CREATE TABLE deposits (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id             uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   client_key          uuid NOT NULL,                          -- Idempotency-Key envoyée par le joueur
-  request_hash        bytea NOT NULL,                         -- sha256(method|network|amount) : détecte une clé rejouée avec un autre corps
+  request_hash        bytea NOT NULL,                         -- sha256(method|network|amount|payer_phone) : détecte une clé rejouée avec un autre corps
+  payer_phone         text NOT NULL,                          -- numéro débité, saisi par le joueur (E.164) : envoyé à SasPay, jamais journalisé en clair
   method              text NOT NULL,                          -- 'softpay' | 'checkout' (repli, doc 08 § 9)
   network             text,                                   -- code SasPay ; NULL seulement pour 'checkout'
   amount              bigint NOT NULL,                        -- XOF entier = montant crédité
@@ -357,6 +358,7 @@ CREATE TABLE deposits (
   CONSTRAINT deposits_network_by_method CHECK ((method = 'softpay') = (network IS NOT NULL)),
   CONSTRAINT deposits_amount_valid CHECK (amount > 0 AND amount <= 1000000000),      -- borne technique ; min/max métier dans l'application (doc 08 § 1)
   CONSTRAINT deposits_request_hash_len CHECK (octet_length(request_hash) = 32),
+  CONSTRAINT deposits_payer_phone_format CHECK (payer_phone ~ '^\+[1-9][0-9]{7,14}$'),
   CONSTRAINT deposits_redirect_url_len CHECK (redirect_url IS NULL OR char_length(redirect_url) <= 2048),
   CONSTRAINT deposits_reason_valid CHECK (reason IS NULL OR reason IN (
     'initiation_failed','initiation_timeout','provider_failed','provider_cancelled',
@@ -369,6 +371,7 @@ CREATE TABLE deposits (
   CONSTRAINT deposits_otp_attempts_range CHECK (otp_attempts BETWEEN 0 AND 3)
 );
 CREATE INDEX deposits_user_created_idx ON deposits (user_id, created_at DESC);
+CREATE INDEX deposits_payer_created_idx ON deposits (payer_phone, created_at DESC);   -- limite par numéro débité (doc 08 § 2)
 CREATE INDEX deposits_unsettled_idx    ON deposits (status, created_at) WHERE status IN ('INITIATING','PENDING','EXPIRED');
 
 -- Garde : colonnes immuables, transitions de la machine d'état (doc 08 § 4), états finaux figés, ni DELETE ni TRUNCATE.
@@ -376,7 +379,7 @@ CREATE FUNCTION deposits_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP <> 'UPDATE' THEN RAISE EXCEPTION 'deposits : % interdit', TG_OP; END IF;
   IF NEW.id <> OLD.id OR NEW.user_id <> OLD.user_id OR NEW.client_key <> OLD.client_key
-     OR NEW.request_hash <> OLD.request_hash OR NEW.method <> OLD.method
+     OR NEW.request_hash <> OLD.request_hash OR NEW.payer_phone <> OLD.payer_phone OR NEW.method <> OLD.method
      OR NEW.network IS DISTINCT FROM OLD.network OR NEW.amount <> OLD.amount OR NEW.created_at <> OLD.created_at THEN
     RAISE EXCEPTION 'deposits : colonne immuable';
   END IF;
@@ -431,8 +434,8 @@ DROP FUNCTION deposits_guard();
 
 Notes :
 - **`amount` est le montant crédité** ; `debited_amount` (ce que le joueur a payé, frais compris) et `fee_amount` ne sont connus qu'après `/verify/` `SUCCESS`. Le minimum (2 000) et le maximum (1 000 000) du doc 08 § 1 sont des **paramètres de l'application** (`packages/shared/src/limits.ts`), pas des contraintes SQL (changer un plafond ne doit pas exiger une migration) ; la base ne garde que la borne technique de 10⁹.
-- **`request_hash`** = `sha256("<method>|<network>|<amount>")` : une `Idempotency-Key` rejouée avec un autre corps est détectée (`409 idempotency_conflict`) sans stocker la requête.
-- **Le téléphone du joueur n'est pas copié** (le dépôt se paie depuis le numéro du compte) : l'appel SasPay le lit dans `users`. Les numéros d'un utilisateur ne changent pas en L4.
+- **`request_hash`** = `sha256("<method>|<network>|<amount>|<payer_phone>")` : une `Idempotency-Key` rejouée avec un autre corps est détectée (`409 idempotency_conflict`) sans stocker la requête.
+- **`payer_phone`** est le numéro que le joueur a saisi (pré-rempli avec celui du compte, doc 08 § 2) : il doit être conservé tel quel pour rejouer l'appel SasPay avec la même clé et pour limiter les dépôts par numéro. C'est une donnée personnelle : jamais dans les logs ni l'audit en clair (`maskPhone`), jamais renvoyée en clair au front (le joueur en voit une version masquée).
 - `webhook_events` ne contient **ni corps ni numéro** : seulement de quoi dédoublonner et tracer (`body_sha256`). `outcome = 'ignored'` est réservé aux messages sans effet (dépôt déjà final).
 - Les `REVOKE` du rôle applicatif sur `deposits` (aucun `DELETE`) rejoignent ceux du grand livre à la création de l'infrastructure (I-06) ; les triggers valent déjà pour tout rôle.
 
@@ -475,11 +478,11 @@ Notes :
 
 21. *(L4)* **Étant donné** `up`, `rollback`, `up`, **alors** `deposits` et `webhook_events` sont recréées vides.
 22. *(L4)* **Étant donné** un dépôt `PENDING` sans `expires_at`, ou sans identifiant SasPay (ni session), **alors** refusé ; un dépôt `CREDITED` sans écriture, sans `credited_at`, `debited_amount` ou `fee_amount` (ou l'inverse : une écriture sur un dépôt non `CREDITED`), **alors** refusé ; `FAILED`/`REVIEW` sans `reason` (ou `reason` sur un autre état), **alors** refusé.
-23. *(L4)* **Étant donné** un `UPDATE` de `amount`, `user_id`, `network`, `method`, `client_key` ou `request_hash`, ou le changement d'un identifiant SasPay déjà posé, **alors** exception ; un `DELETE` ou `TRUNCATE`, **alors** exception (y compris avec le rôle propriétaire).
+23. *(L4)* **Étant donné** un `UPDATE` de `amount`, `user_id`, `network`, `method`, `client_key`, `payer_phone` ou `request_hash`, ou le changement d'un identifiant SasPay déjà posé, **alors** exception ; un `DELETE` ou `TRUNCATE`, **alors** exception (y compris avec le rôle propriétaire).
 24. *(L4)* **Étant donné** les transitions du doc 08 § 4, **alors** seules celles-ci sont acceptées (`INITIATING → PENDING|FAILED`, `PENDING → CREDITED|FAILED|EXPIRED|REVIEW`, `EXPIRED → CREDITED|REVIEW`, `FAILED → REVIEW`) ; toute autre (`PENDING → INITIATING`, `CREDITED → *`, `FAILED → CREDITED`…) lève une exception.
 25. *(L4)* **Étant donné** un dépôt `CREDITED`, `FAILED` ou `REVIEW`, **alors** seuls `last_verified_at` et `updated_at` peuvent encore changer.
 26. *(L4)* **Étant donné** deux dépôts du même joueur avec la même `client_key`, ou deux dépôts avec le même `saspay_payment_id`, **alors** le second est refusé ; la même `client_key` pour deux joueurs est acceptée.
-27. *(L4)* **Étant donné** un `network` en majuscules ou mal formé, un montant ≤ 0 ou > 10⁹, un `method='softpay'` sans réseau ou un `method='checkout'` avec réseau, **alors** refusé.
+27. *(L4)* **Étant donné** un `network` en majuscules ou mal formé, un montant ≤ 0 ou > 10⁹, un `payer_phone` non E.164, un `method='softpay'` sans réseau ou un `method='checkout'` avec réseau, **alors** refusé.
 28. *(L4)* **Étant donné** deux `INSERT` de `webhook_events` avec la même `dedupe_key`, **alors** le second est refusé ; un `event` hors `transaction.*` ou un `outcome` inconnu est refusé.
 
 ## 5. Interdits

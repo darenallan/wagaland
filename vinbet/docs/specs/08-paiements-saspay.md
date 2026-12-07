@@ -1,6 +1,6 @@
 # 08 — Paiements SasPay (partie dépôt)
 
-> **Statut :** 📝 **à valider par le porteur du projet** (les décisions du § 14) · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** rédigée avant L5 (§ 13).
+> **Statut :** 📝 **décisions D-1 à D-4, D-6 à D-8 et D-10 validées par le porteur du projet le 7/12/2026 (D-1 et D-2 modifiées) ; D-5 et D-9 en attente de confirmation** (§ 14) · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** rédigée avant L5 (§ 13).
 > **Principe :** SasPay encaisse, **nous** créditons. Aucun crédit sans `GET /payments/{id}/verify/` à `SUCCESS` ; un webhook n'est qu'un signal pour aller vérifier. Un dépôt est une **intention** (`deposits`) avec une machine d'état stricte ; le crédit et le changement d'état partent dans **la même transaction** (`postEntry`, doc 07).
 > **Source des faits SasPay :** copie locale `docs/vendor/saspay/` (OpenAPI + pages, voir son `README.md` pour les incohérences connues). Si quelque chose y manque : demander, ne rien inventer.
 
@@ -14,7 +14,7 @@
 | Durée d'attente d'un dépôt `PENDING` avant `EXPIRED` | **1 h** | `DEPOSIT_PENDING_TTL_MIN = 60` |
 | Un `EXPIRED` reste revérifié | **7 jours** (toutes les 30 min les 24 premières heures, puis au rapprochement quotidien) | § 8 |
 | Dépôts ouverts par joueur (`INITIATING` + `PENDING`) | **3 maximum** | § 4 |
-| Création de dépôts | **10 par heure et par joueur** | § 4 |
+| Création de dépôts | **10 par heure et par joueur** (voir D-5) ; **5 par heure et par numéro débité**, tous joueurs confondus | § 4 |
 | Délai d'un appel SasPay | **10 s** (création), **8 s** (lecture) | `providers/saspay` |
 | Cache `networks` + `my-rates` | **1 h**, repli sur la dernière réponse connue jusqu'à 24 h | § 3 |
 | Webhook : tolérance d'horloge | **300 s** (doc 13) | § 6 |
@@ -25,15 +25,15 @@ Le montant d'un dépôt est un **entier XOF** (DF-06). La conversion en `"2500.0
 
 ## 2. Qui paie quoi
 
-- Le joueur paie **depuis le numéro vérifié de son compte** (même règle que le retrait, DF-23) : pas de saisie d'un autre numéro, pas de paiement par un tiers. Il choisit **lui-même** son réseau (aucune déduction depuis le préfixe, doc 03).
+- Le joueur **saisit le numéro à débiter** dans le formulaire (décision D-1 modifiée) : le champ est **pré-rempli** avec le numéro de son compte et reste modifiable. Il doit être un **mobile valide du pays du compte** (`phone.ts`, doc 03 : mêmes règles que l'inscription, mêmes erreurs `phone_invalid` / `phone_not_mobile`) ; un numéro d'un autre pays est refusé (les réseaux proposés sont ceux du pays du compte). Il choisit **lui-même** son réseau (aucune déduction depuis le préfixe, doc 03). **Conséquence anti-abus** : n'importe qui peut ainsi viser un numéro tiers ; on limite donc aussi **5 dépôts par heure et par numéro débité** (tous joueurs confondus), en plus des limites par joueur du § 4. Le retrait, lui, reste vers le seul numéro vérifié du compte (DF-23).
 - Frais : on demande `fee_charge_mode: "ADD_ON"` — le joueur paie `montant + frais`, **nous recevons exactement `montant`** et créditons `montant`. SasPay n'applique ce champ que si l'option `ALLOW_CLIENT_OVERRIDE` est active chez eux, sinon c'est la configuration du compte marchand : on ne le suppose pas, **on le vérifie** au retour (`net_amount` doit égaler `montant`, sinon `REVIEW`, § 7). Les frais exacts payés (`debited_amount − requested_amount`) sont enregistrés.
-- **Estimation affichée avant paiement** : `estimateDepositFee(tiers, montant)` (fonction pure partagée) = `ceil(montant × percentMilli / 100 000) + fixe`, borné par `floor`/`cap`, arrondie à l'XOF supérieur ; l'interface écrit « environ » (SasPay reste maître du calcul). `percentMilli` = pourcentage × 1 000 (`2.500 %` → `2500`).
+- **Pas d'estimation des frais** (décision D-2 modifiée) : la page de paiement de SasPay / de l'opérateur affiche les frais ajoutés avant validation. Notre écran dit seulement « Des frais de l'opérateur peuvent s'ajouter » et rappelle « Vous recevrez {montant} FCFA ». Les frais réellement payés (`debited_amount − amount`) sont enregistrés et montrés **après** le crédit. Les paliers de `my-rates` ne servent qu'à calculer la plage du § 1, jamais à afficher un tarif.
 
 ## 3. Réseaux proposés (`GET /api/deposit/options`)
 
 1. Réseaux du **pays du compte** dans le référentiel (`countries.ts`, doc 03 § 4), **∩** `GET /networks/` (`is_active: true`), **∩** `GET /pricing/my-rates/` avec `payin.available = true` et au moins un palier. SasPay filtre sur `country_code` de la réponse (aucun filtre `?country=`) ; `GET /networks/` est paginé (`page_size=100`, toutes les pages).
 2. Mémoire de 1 h **par isolat** avec une seule requête en vol (pas de rafale vers SasPay : 300 req/min pour tout le compte). Si SasPay est injoignable : dernière réponse connue (≤ 24 h) ; sinon **le référentiel statique** avec `degraded: true` ; l'erreur éventuelle remonte à la création (`503 deposit_provider_unavailable`).
-3. Chaque réseau porte : `code`, `name`, `otp` (`none | before_payment | after_push`, venant du **référentiel**), `otpInstructions` (texte de `my-rates`, **uniquement** pour `before_payment` ; texte brut, jamais interprété comme HTML), `min`, `max`, `feeTiers`.
+3. Chaque réseau porte : `code`, `name`, `otp` (`none | before_payment | after_push`, venant du **référentiel**), `otpInstructions` (texte de `my-rates`, **uniquement** pour `before_payment` ; texte brut, jamais interprété comme HTML), `min`, `max`.
 4. **Niger (DF-07)** : seul `airtel_ne` ; la réponse porte `notice: "airtel_only"` et le front affiche « Seuls les comptes Airtel Money sont pris en charge au Niger pour le moment. » (`fr.ts`). Aucun blocage fondé sur le préfixe.
 5. `checkoutFallback: true` quand la liste est vide ou `degraded` : la caisse propose alors « Payer sur la page sécurisée » (§ 9).
 
@@ -55,7 +55,7 @@ Le montant d'un dépôt est un **entier XOF** (DF-06). La conversion en `"2500.0
 
 Toute autre transition est **impossible** : un trigger `deposits_guard` (doc 04 § 2 quater) la refuse (colonnes immuables : `id`, `user_id`, `amount`, `network`, `method`, `created_at` ; `DELETE`/`TRUNCATE` interdits ; `CREDITED` et `FAILED` ne changent plus, sauf `FAILED → REVIEW`).
 
-**Règles d'ouverture.** `POST /api/deposits` verrouille la ligne `users` du joueur (`FOR UPDATE`) puis compte ses dépôts ouverts (> 3 → `409 too_many_open_deposits`) et ceux de l'heure (> 10 → `429 rate_limited`) : deux requêtes simultanées ne dépassent pas la limite. Le joueur envoie un en-tête **`Idempotency-Key`** (UUID généré à l'affichage du formulaire) ; `UNIQUE (user_id, client_key)` : un double clic rejoue le même dépôt (même corps → même réponse ; corps différent → `409 idempotency_conflict`).
+**Règles d'ouverture.** `POST /api/deposits` verrouille la ligne `users` du joueur (`FOR UPDATE`) puis compte ses dépôts ouverts (> 3 → `409 too_many_open_deposits`) et ceux de l'heure (> 10 → `429 rate_limited`), puis compte les dépôts de l'heure **du même numéro débité** (> 5 → `429 rate_limited`) : deux requêtes simultanées ne dépassent pas la limite. Le joueur envoie un en-tête **`Idempotency-Key`** (UUID généré à l'affichage du formulaire) ; `UNIQUE (user_id, client_key)` : un double clic rejoue le même dépôt (même corps → même réponse ; corps différent → `409 idempotency_conflict`).
 
 ## 5. Adaptateur `providers/saspay` (`apps/api/src/providers/saspay/`)
 
@@ -93,11 +93,11 @@ Interface `SaspayClient` (le reste du code ne connaît **que** cette interface e
 }
 ```
 
-- `customer.email` est **obligatoire** chez SasPay alors que VinBet n'a pas d'e-mail (DF-02) : adresse **technique** `u-<uuid>@${SASPAY_CUSTOMER_EMAIL_DOMAIN}` (jamais stockée, recalculée, déterministe). Le domaine est une information d'infrastructure : `<a-completer>` (doc 14 § 10, I-14) ; en local/faux : `vinbet.test`. **Ne jamais inventer** un domaine.
-- `phone` = numéro E.164 du compte (le format béninois à 10 chiffres `+22901…` est celui attendu par SasPay). `first_name`/`last_name` = ceux du profil (immuables après complétion).
+- `customer.email` est **obligatoire** chez SasPay alors que VinBet n'a pas d'e-mail (DF-02) : adresse **technique** `u-<uuid>@${SASPAY_CUSTOMER_EMAIL_DOMAIN}` (jamais stockée, recalculée, déterministe). Domaine fourni par le porteur du projet le 7/12/2026 : **`vinvest.win`** (donc `u-<uuid>@vinvest.win`, variable `SASPAY_CUSTOMER_EMAIL_DOMAIN`, doc 14 § 10 I-14) ; en local et avec le faux SasPay : `vinbet.test`. VinBet n'envoie aucun e-mail à cette adresse ; si SasPay y envoie des reçus, ils partent vers des boîtes inexistantes (à surveiller au premier test sandbox).
+- `phone` = **numéro débité saisi par le joueur** (`deposits.payer_phone`, E.164 ; le format béninois à 10 chiffres `+22901…` est celui attendu par SasPay). `first_name`/`last_name` = ceux du profil du compte (immuables après complétion).
 - `otp` : **uniquement** pour `before_payment` (Orange BF et CI), jamais stocké. Sans lui sur ces réseaux → on refuse **avant** d'appeler SasPay (`422 prepayment_otp_required`).
 - `return_url` : toujours envoyé (obligatoire seulement pour carte/crypto, que nous n'utilisons pas, mais utile aux réseaux à redirection).
-- Même corps pour tout **rejeu** de la même clé : tout vient de la ligne `deposits` et de `users`, rien d'aléatoire (sinon `409` chez SasPay).
+- Même corps pour tout **rejeu** de la même clé : tout vient de la ligne `deposits` (dont `payer_phone`) et de `users` (nom), rien d'aléatoire (sinon `409` chez SasPay).
 
 ### 5.2 Trois façons dont SasPay peut répondre (le front gère toujours les trois)
 
@@ -203,25 +203,26 @@ Le sandbox exige les clés `sk_test_…` et le secret de webhook (**I-10**) : ce
 20. **Étant donné** `check:invariants` après tous les scénarios, **alors** zéro écart ; en L4 (aucun retrait), la somme des dépôts `CREDITED` = −solde de `psp_clearing`.
 21. **Étant donné** `APP_ENV=production` avec une URL sandbox (ou l'inverse), **alors** 500 `config.invalid` ; la clé n'apparaît dans aucun log, aucune réponse, aucun test snapshot.
 22. **Étant donné** l'adaptateur et les deux formes d'enveloppe (plate, enveloppée), **alors** mêmes résultats ; un `status` inconnu → `PENDING` + log `error`.
+23. **Étant donné** un numéro saisi invalide, non mobile ou d'un autre pays que le compte, **alors** `422 phone_invalid` / `phone_not_mobile` sans appel à SasPay ; un autre mobile valide du pays est accepté et c'est lui qui part dans `customer.phone` ; un 6ᵉ dépôt en 1 h vers le même numéro (même par un autre joueur) → `429`.
 
 ## 13. Retraits (partie à rédiger avant L5)
 
 Hors périmètre de ce document pour L4 : relais Go, clé `PAYOUT`, `POST /payouts/initialize/` (IP whitelistée), machine d'état des retraits, step-up OTP, plafonds. Seront ajoutés ici (§ 13 à 20) avant le lot L5, et soumis à validation.
 
-## 14. Décisions à confirmer par le porteur du projet
+## 14. Décisions du porteur du projet
 
-| N° | Décision proposée | Alternative |
+| N° | Décision | Statut |
 |---|---|---|
-| D-1 | **Dépôt depuis le seul numéro vérifié du compte** (comme le retrait) | Autoriser un autre numéro de la même famille (plus de souplesse, plus de fraude) |
-| D-2 | **Frais en `ADD_ON`** : le joueur paie les frais en plus, on crédite exactement le montant demandé ; frais estimés affichés avant paiement | `DEDUCTED` : on crédite `montant − frais` (le joueur reçoit moins que ce qu'il a tapé) ou VinBet absorbe les frais |
-| D-3 | **E-mail technique** `u-<uuid>@<domaine>` (SasPay l'exige, VinBet n'a pas d'e-mail) ; domaine `<a-completer>` (nouvelle info d'infrastructure I-14) | Collecter un vrai e-mail à l'inscription (contredit DF-02) |
-| D-4 | **Attente maximale 1 h** puis `EXPIRED` (revérifié 7 jours) — le doc 14 disait 24 h : il sera aligné | 24 h (un joueur reste « bloqué » plus longtemps à 3 dépôts ouverts) |
-| D-5 | **3 dépôts ouverts** et **10 créations/heure** par joueur | Autres seuils |
-| D-6 | **Plage par réseau bornée par les paliers de SasPay** (ex. Orange CI plafonné à 500 000 d'après la doc d'exemple) | Ignorer les paliers (SasPay refusera) |
-| D-7 | **Aucun plafond cumulé** (jour/mois) en L4 ; à voir avec la conformité (doc 15) | Fixer un plafond maintenant |
-| D-8 | **Pas de rejeu `retry`** : un échec = un nouveau dépôt | Utiliser `/retry/` (même id) |
-| D-9 | **Checkout hébergé en repli seulement**, implémenté en dernier dans L4 (peut glisser sans bloquer le lot) | Le supprimer de L4 |
-| D-10 | **Rafraîchissement par le front** : appel de `POST /api/deposits/:id/refresh` toutes les 15 s tant que `PENDING` (au plus un appel SasPay par 5 s et par dépôt) | Attendre uniquement webhook et cron (jusqu'à 5 min de latence si le webhook est perdu) |
+| D-1 | **Le joueur saisit le numéro à débiter** (pré-rempli avec celui du compte, modifiable ; mobile valide du pays du compte). Garde-fou : 5 dépôts/heure par numéro débité. | ✅ validée le 7/12/2026 (modifiée : initialement « numéro du compte seul ») |
+| D-2 | Frais en `ADD_ON` (le joueur paie les frais en plus, on crédite exactement le montant demandé). **Aucune estimation chez nous** : la page de paiement affiche les frais. | ✅ validée le 7/12/2026 (modifiée : initialement « frais estimés affichés ») |
+| D-3 | E-mail technique `u-<uuid>@vinvest.win` ; application hébergée sur `vinbet.vinvest.win`. | ✅ domaine fourni le 7/12/2026 |
+| D-4 | Attente maximale **1 h** puis `EXPIRED` (revérifié 7 jours) ; le doc 14 est aligné. | ✅ validée le 7/12/2026 |
+| D-5 | Au plus **3 dépôts ouverts** à la fois et **10 créations de dépôt par heure** par joueur (une « création » = un appui sur « Payer » qui crée un dépôt, qu'il réussisse ou non) : freine l'envoi en rafale de demandes USSD et le *card testing*. | ⏳ explication donnée, en attente de confirmation |
+| D-6 | Plage de montant de chaque réseau bornée par les paliers de SasPay. | ✅ validée le 7/12/2026 |
+| D-7 | Aucun plafond cumulé (jour/mois) en L4. | ✅ validée le 7/12/2026 |
+| D-8 | Pas de rejeu `retry` : un échec = un nouveau dépôt. | ✅ validée le 7/12/2026 |
+| D-9 | Checkout hébergé en repli seulement, implémenté en dernier (peut glisser sans bloquer le lot). | ⏳ en attente de confirmation |
+| D-10 | Rafraîchissement par le front toutes les 15 s tant que `PENDING` (au plus un appel SasPay par 5 s et par dépôt). | ✅ validée le 7/12/2026 |
 
 ## 15. Interdits
 

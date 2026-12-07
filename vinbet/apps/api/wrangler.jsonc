@@ -44,6 +44,8 @@
     { "name": "READ_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
     // L4 : webhooks SasPay (authentifiés par signature), par IP.
     { "name": "WEBHOOK_LIMITER", "namespace_id": "1004", "simple": { "limit": 600, "period": 60 } },
+    // L4 : créations et rafraîchissements de dépôts (indépendants de l'authentification), par IP.
+    { "name": "DEPOSIT_LIMITER", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
   ],
 
   // L4 : file des webhooks SasPay (producteur : POST /api/webhooks/saspay ; consommateur : ce Worker).

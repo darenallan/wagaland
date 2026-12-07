@@ -10,7 +10,7 @@ import {
 import type { HonoEnv } from '../../env.ts';
 import { withDb } from '../../lib/db-middleware.ts';
 import { AppError } from '../../lib/errors.ts';
-import { authLimit, readLimit } from '../../lib/rate-limit.ts';
+import { depositLimit, readLimit } from '../../lib/rate-limit.ts';
 import { parseBody } from '../../lib/validate.ts';
 import { ProviderError, SaspayConfigError } from '../../providers/saspay/index.ts';
 import { requireActive, requireSession } from '../auth/session.ts';
@@ -29,7 +29,7 @@ import { settleDeposit } from './settle.ts';
 function guarded(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.get('*', readLimit);
-  router.on(['POST', 'PUT', 'PATCH', 'DELETE'], '*', authLimit);
+  router.on(['POST', 'PUT', 'PATCH', 'DELETE'], '*', depositLimit);
   router.use('*', withDb, requireSession, requireActive);
   return router;
 }

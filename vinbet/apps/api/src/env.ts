@@ -35,6 +35,7 @@ export interface Env {
   readonly READ_LIMITER?: RateLimiter;
   /** Webhooks SasPay : 600 req / 60 s par IP (L4). */
   readonly WEBHOOK_LIMITER?: RateLimiter;
+  readonly DEPOSIT_LIMITER?: RateLimiter;
   /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
   readonly WEBHOOK_QUEUE?: Queue<WebhookQueueMessage>;
 

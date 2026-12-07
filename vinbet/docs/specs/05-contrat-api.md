@@ -20,10 +20,10 @@
 | `GET /api/wallet` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/wallet/transactions` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/deposit/options` | session `ACTIVE` | L4 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
-| `POST /api/deposits` | session `ACTIVE` | L4 | `no-store` | 20 req / 60 s + 10 créations/h par joueur (base) |
+| `POST /api/deposits` | session `ACTIVE` | L4 | `no-store` | 60 req / 60 s (`DEPOSIT_LIMITER`) + 10 créations/h par joueur (base) |
 | `GET /api/deposits/:id` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
-| `POST /api/deposits/:id/refresh` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 20 req / 60 s |
-| `POST /api/deposits/:id/confirm-otp` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 20 req / 60 s + 3 essais par dépôt (base) |
+| `POST /api/deposits/:id/refresh` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 60 req / 60 s (`DEPOSIT_LIMITER`) ; serveur : 1 appel / 5 s / dépôt |
+| `POST /api/deposits/:id/confirm-otp` | session `ACTIVE` (propriétaire) | L4 | `no-store` | 60 req / 60 s (`DEPOSIT_LIMITER`) + 3 essais par dépôt (base) |
 | `POST /api/webhooks/saspay` | **signature HMAC** (pas de session, pas d'`Origin`) | L4 | `no-store` | 600 req / 60 s par IP |
 | `GET /api/_dev/last-otp` | **`APP_ENV=local` seulement** | L1 | `no-store` | — |
 

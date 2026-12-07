@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import { setUnauthenticatedHandler } from '#lib/api/client.ts';
   import { redirectTarget } from '#lib/auth/guard.ts';
+  import { depositIdOf, safeRedirectPath } from '#lib/auth/redirect.ts';
   import { session } from '#lib/stores/session.svelte.ts';
   import { onMount, type Snippet } from 'svelte';
 
@@ -23,7 +24,28 @@
   // Règles de navigation (doc 06 § 1).
   const target = $derived(redirectTarget(session.guard, page.url.pathname));
   $effect(() => {
-    if (target) void goto(resolve(target));
+    if (!target) return;
+    const here = page.url.pathname;
+    if (target === '/connexion') {
+      // Retour de SasPay sans session : on repasse par la connexion, puis on revient au suivi (doc 11 § 2 quater).
+      const back = safeRedirectPath(here);
+      /* eslint-disable svelte/no-navigation-without-resolve -- resolve() + paramètre interne validé */
+      void goto(
+        back === null
+          ? resolve('/connexion')
+          : `${resolve('/connexion')}?redirect=${encodeURIComponent(back)}`,
+      );
+      /* eslint-enable svelte/no-navigation-without-resolve */
+      return;
+    }
+    if (target === '/' && here === '/connexion') {
+      const id = depositIdOf(safeRedirectPath(page.url.searchParams.get('redirect')) ?? '');
+      if (id !== null) {
+        void goto(resolve('/caisse/depot/[id]', { id }));
+        return;
+      }
+    }
+    void goto(resolve(target));
   });
   // Aucune page protégée n'est montrée tant que la session n'est pas connue ou qu'une redirection est due.
   const ready = $derived(session.status !== 'loading' && target === null);

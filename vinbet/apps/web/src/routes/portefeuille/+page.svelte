@@ -111,6 +111,10 @@
     <BalanceCard wallet={walletView.wallet} busy={refreshing} onRefresh={() => void load()} />
   {/if}
 
+  <a class="vb-btn vb-btn--primary deposit" href={resolve('/caisse/depot')}>
+    {fr.portefeuille.deposit}
+  </a>
+
   <section aria-labelledby="history-title">
     <h2 id="history-title" class="section">{fr.portefeuille.historyHeading}</h2>
 
@@ -168,5 +172,12 @@
   }
   .more {
     margin-top: 12px;
+  }
+  .deposit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    text-decoration: none;
   }
 </style>

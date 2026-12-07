@@ -49,6 +49,8 @@ async function postWithRetry(
 }
 
 test.beforeAll(async ({ browser }) => {
+  // Le limiteur local (20 requêtes/min) peut imposer une attente de 60 s après les autres fichiers.
+  test.setTimeout(150_000);
   const context = await browser.newContext({
     baseURL: ORIGIN,
     storageState: { cookies: [], origins: [] },
@@ -114,7 +116,7 @@ const deposit = (amount: number) =>
     ['psp_clearing', -amount],
   ]);
 
-test('utilisateur neuf : 0 FCFA, historique vide, aucun bouton de caisse', async ({ page }) => {
+test('utilisateur neuf : 0 FCFA, historique vide, bouton Déposer seulement', async ({ page }) => {
   const problems = trackProblems(page);
   await page.goto('/portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
@@ -122,8 +124,10 @@ test('utilisateur neuf : 0 FCFA, historique vide, aucun bouton de caisse', async
   await expect(page.getByText('0 FCFA', { exact: true })).toBeVisible();
   await expect(page.getByText('Aucune opération pour le moment.')).toBeVisible();
   await expect(page.getByText(/En cours de retrait/)).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /dépôt|retrait/i })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /dépos|retir/i })).toHaveCount(0);
+  // L4 : « Déposer » existe ; aucun « Retirer » avant L5.
+  await expect(page.getByRole('link', { name: 'Déposer' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /retir/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /retir/i })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -208,7 +212,8 @@ test('aucune donnée financière stockée ni mise en cache ; navigation au clavi
   });
   await page.goto('/portefeuille');
   await expect(page.getByText('Solde disponible')).toBeVisible();
-  expect(responses.length).toBeGreaterThanOrEqual(2);
+  // Solde ET historique : on attend la seconde réponse (les deux requêtes partent en parallèle).
+  await expect.poll(() => responses.length).toBeGreaterThanOrEqual(2);
   for (const r of responses) expect(r.cache, r.url).toBe('no-store');
 
   const storage = await page.evaluate(() => ({

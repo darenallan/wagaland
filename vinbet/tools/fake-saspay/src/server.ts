@@ -22,13 +22,8 @@ const fake = createFakeSaspay({
   envelope,
   publicBaseUrl: `http://localhost:${String(port)}`,
   autoCompleteMs: Number(process.env.FAKE_SASPAY_AUTO_COMPLETE_MS ?? '1500'),
-  deliver: (request) =>
-    fetch(webhookUrl, {
-      method: 'POST',
-      headers: request.headers,
-      body: request.body,
-      duplex: 'half',
-    } as RequestInit),
+  deliver: async (request) =>
+    fetch(webhookUrl, { method: 'POST', headers: request.headers, body: await request.text() }),
 });
 
 const server = createServer((req, res) => {

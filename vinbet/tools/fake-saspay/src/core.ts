@@ -541,6 +541,9 @@ export function createFakeSaspay(options: FakeSaspayOptions): FakeSaspay {
     // --- Pilotage (hors contrat SasPay) ---
     if (path.startsWith('/_fake/')) return control_(request, path);
 
+    // Les navigateurs réclament toujours une icône : on évite une 404 bruyante dans la console.
+    if (path === '/favicon.ico') return new Response(null, { status: 204 });
+
     // --- Pages hébergées simulées ---
     const pay = /^\/pay\/([0-9a-f-]{36})(\/complete)?$/.exec(path);
     if (pay) {

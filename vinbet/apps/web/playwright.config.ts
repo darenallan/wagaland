@@ -23,12 +23,28 @@ export default defineConfig({
       : {},
   },
   projects: [{ name: 'mobile-chrome', use: { ...devices['Pixel 7'] } }],
-  webServer: {
-    command: `npx wrangler dev --port ${PORT} --var APP_ORIGIN:http://localhost:${PORT}`,
-    cwd: '../api',
-    url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    env: { WRANGLER_SEND_METRICS: 'false' },
-  },
+  webServer: [
+    {
+      command: `npx wrangler dev --port ${PORT} --var APP_ORIGIN:http://localhost:${PORT}`,
+      cwd: '../api',
+      url: `http://localhost:${PORT}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { WRANGLER_SEND_METRICS: 'false' },
+    },
+    {
+      // Faux SasPay (L4, doc 08 § 10) : termine seul les paiements ~1 s après leur création et envoie
+      // le webhook signé à l'API locale (le secret est celui de `.dev.vars.example`).
+      command: 'node ../../tools/fake-saspay/src/server.ts',
+      url: 'http://localhost:8788/_fake/payments',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      env: {
+        APP_ENV: 'local',
+        FAKE_SASPAY_WEBHOOK_URL: `http://localhost:${PORT}/api/webhooks/saspay`,
+        FAKE_SASPAY_WEBHOOK_SECRET: 'whsec_fake_local_only',
+        FAKE_SASPAY_AUTO_COMPLETE_MS: '800',
+      },
+    },
+  ],
 });

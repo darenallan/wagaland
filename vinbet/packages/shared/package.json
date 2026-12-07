@@ -8,6 +8,7 @@
     "./countries": "./src/countries.ts",
     "./errors": "./src/errors.ts",
     "./games": "./src/games.ts",
+    "./ledger": "./src/ledger.ts",
     "./money": "./src/money.ts",
     "./phone": "./src/phone.ts",
     "./schemas": "./src/schemas/index.ts"

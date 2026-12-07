@@ -49,3 +49,13 @@ export function formatXof(amount: Xof): string {
   const grouped = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(amount);
   return `${grouped} FCFA`;
 }
+
+/**
+ * Montant signé pour l'historique : `+5 000 FCFA` / `−1 000 FCFA` (vrai signe moins U+2212).
+ * Zéro s'affiche sans signe. Affichage seulement.
+ */
+export function formatSignedXof(amount: Xof): string {
+  assertXof(amount);
+  if (amount === 0) return formatXof(0);
+  return `${amount > 0 ? '+' : '\u2212'}${formatXof(Math.abs(amount))}`;
+}

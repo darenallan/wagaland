@@ -37,6 +37,12 @@ export const ERROR_DEFINITIONS = {
   profile_incomplete: { status: 403, message: 'Complétez votre profil pour continuer.' },
   profile_already_completed: { status: 409, message: 'Votre profil est déjà complété.' },
   account_suspended: { status: 403, message: 'Ce compte est suspendu.' },
+  // Grand livre (L3) — doc 05 § 4
+  insufficient_funds: { status: 422, message: 'Solde insuffisant.' },
+  idempotency_conflict: {
+    status: 409,
+    message: 'Cette opération a déjà été enregistrée avec d’autres paramètres.',
+  },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },
   service_unavailable: { status: 503, message: 'Service momentanément indisponible.' },
 } as const satisfies Record<string, { status: number; message: string }>;

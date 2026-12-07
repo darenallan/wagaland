@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addXof, assertXof, formatXof, isXof, parseBigint } from './money.ts';
+import { addXof, assertXof, formatSignedXof, formatXof, isXof, parseBigint } from './money.ts';
 
 describe('money', () => {
   it('accepte uniquement des entiers sûrs', () => {
@@ -36,5 +36,13 @@ describe('money', () => {
   it('formatXof sépare les milliers et suffixe FCFA', () => {
     expect(formatXof(12500).replace(/\s/g, ' ')).toBe('12 500 FCFA');
     expect(formatXof(0)).toBe('0 FCFA');
+  });
+
+  it('formatSignedXof : signe explicite, vrai signe moins, zéro sans signe', () => {
+    const norm = (t: string) => t.replace(/\s/g, ' ');
+    expect(norm(formatSignedXof(5000))).toBe('+5 000 FCFA');
+    expect(norm(formatSignedXof(-1000))).toBe('\u22121 000 FCFA');
+    expect(norm(formatSignedXof(0))).toBe('0 FCFA');
+    expect(() => formatSignedXof(1.5)).toThrow(RangeError);
   });
 });

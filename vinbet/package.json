@@ -25,7 +25,8 @@
     "db:new": "node tools/scripts/db.mjs new",
     "db:seed": "node tools/scripts/db.mjs seed",
     "db:reset": "node tools/scripts/db.mjs reset",
-    "check:invariants": "node tools/scripts/check-invariants.mjs"
+    "check:invariants": "node tools/scripts/check-invariants.mjs",
+    "withdrawals": "node tools/scripts/withdrawals.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

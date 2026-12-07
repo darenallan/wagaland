@@ -10,6 +10,8 @@ import { apiSecurityHeaders } from './lib/security-headers.ts';
 import { serveApp } from './modules/app-shell/serve.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { catalogRoutes } from './modules/catalog/routes.ts';
+import { depositOptionsRoutes, depositRoutes } from './modules/deposits/routes.ts';
+import { webhookRoutes } from './modules/deposits/webhook.ts';
 import { healthRoutes } from './modules/health/routes.ts';
 import { meRoutes } from './modules/me/routes.ts';
 import { LedgerError, toAppError } from './modules/wallet/errors.ts';
@@ -60,6 +62,9 @@ export function createApp(): Hono<HonoEnv> {
   app.route('/api/me', meRoutes);
   app.route('/api/games', catalogRoutes);
   app.route('/api/wallet', walletRoutes);
+  app.route('/api/deposit', depositOptionsRoutes);
+  app.route('/api/deposits', depositRoutes);
+  app.route('/api/webhooks', webhookRoutes);
 
   // Tout autre chemin /api/* : 404 au format d'erreur unique.
   app.all('/api/*', () => {

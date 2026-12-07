@@ -42,10 +42,26 @@
     { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
     // L1 : lectures d'authentification (GET /me, preselect), par IP.
     { "name": "READ_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+    // L4 : webhooks SasPay (authentifiés par signature), par IP.
+    { "name": "WEBHOOK_LIMITER", "namespace_id": "1004", "simple": { "limit": 600, "period": 60 } },
   ],
 
-  // L0 : santé (5 min). L1 : purge des OTP et sessions expirés (horaire). Les autres crons arrivent avec leur lot.
-  "triggers": { "crons": ["*/5 * * * *", "0 * * * *"] },
+  // L4 : file des webhooks SasPay (producteur : POST /api/webhooks/saspay ; consommateur : ce Worker).
+  "queues": {
+    "producers": [{ "binding": "WEBHOOK_QUEUE", "queue": "vinbet-saspay-webhooks" }],
+    "consumers": [
+      {
+        "queue": "vinbet-saspay-webhooks",
+        "max_batch_size": 10,
+        "max_retries": 10,
+        "dead_letter_queue": "vinbet-dlq",
+      },
+    ],
+  },
+
+  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts. L1 : purge (horaire) ; L4 : + webhook_events.
+  // L4 : rapprochement quotidien avec SasPay + invariants du grand livre (03:00 UTC).
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"] },
 
   "vars": {
     "APP_ENV": "local",
@@ -57,6 +73,10 @@
     "SMS_PROVIDER": "fake",
     // `fake` n'est accepté QUE si APP_ENV=local ; en staging/production : "cloudflare" + TURNSTILE_SECRET_KEY.
     "TURNSTILE_PROVIDER": "fake",
+    // L4 : faux SasPay en local (tools/fake-saspay). Staging : sandbox ; production : live (cohérence vérifiée au démarrage).
+    "SASPAY_BASE_URL": "http://localhost:8788/api/v1",
+    // Domaine de l'e-mail technique exigé par SasPay (I-14) ; `vinbet.test` en local, `vinvest.win` ailleurs.
+    "SASPAY_CUSTOMER_EMAIL_DOMAIN": "vinbet.test",
   },
 
   // Les blocs "env.staging" et "env.production" seront ajoutés avec les informations d'infrastructure

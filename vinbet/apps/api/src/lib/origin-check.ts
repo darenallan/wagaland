@@ -6,7 +6,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Routes de mutation dispensées du contrôle d'origine (appelées par un serveur tiers). */
 const EXEMPT_PATHS: readonly string[] = [
-  // '/api/webhooks/saspay' — ajouté en L4 : protégé par signature HMAC, pas par l'origine.
+  // Webhook SasPay (L4) : appelé par leur serveur, protégé par signature HMAC et non par l'origine (doc 13 § 3).
+  '/api/webhooks/saspay',
 ];
 
 function normalizeOrigin(value: string): string {

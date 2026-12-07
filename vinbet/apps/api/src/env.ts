@@ -11,6 +11,14 @@ export type AppEnvName = 'local' | 'staging' | 'production';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+/** Message de la file des webhooks (doc 08 § 6). */
+export interface WebhookQueueMessage {
+  readonly v: 1;
+  readonly webhookEventId: string;
+  readonly saspayPaymentId: string;
+  readonly event: string;
+}
+
 export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
@@ -25,12 +33,22 @@ export interface Env {
   readonly AUTH_LIMITER?: RateLimiter;
   /** Lectures d'authentification (GET /me, preselect) : 120 req / 60 s par IP. */
   readonly READ_LIMITER?: RateLimiter;
+  /** Webhooks SasPay : 600 req / 60 s par IP (L4). */
+  readonly WEBHOOK_LIMITER?: RateLimiter;
+  /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
+  readonly WEBHOOK_QUEUE?: Queue<WebhookQueueMessage>;
 
   // Secrets (wrangler secret / .dev.vars) — doc 14 § 4
   /** ≥ 32 caractères aléatoires : HMAC des codes OTP et hachage des IP. */
   readonly OTP_PEPPER: string;
   readonly TURNSTILE_SECRET_KEY?: string;
   readonly SMS_PROVIDER_API_KEY?: string;
+  /** Clé SasPay de scope PAYIN uniquement (L4) ; la clé PAYOUT n'existe JAMAIS dans le Worker. */
+  readonly SASPAY_PAYIN_KEY?: string;
+  /** Secret de signature des webhooks SasPay (affiché une seule fois par SasPay). */
+  readonly SASPAY_WEBHOOK_SECRET?: string;
+  /** Ancien secret, accepté en plus du courant pendant une rotation uniquement. */
+  readonly SASPAY_WEBHOOK_SECRET_PREVIOUS?: string;
 
   // Variables (wrangler.jsonc)
   readonly APP_ENV: AppEnvName;
@@ -44,6 +62,10 @@ export interface Env {
   readonly SMS_PROVIDER: string;
   /** `fake` uniquement si APP_ENV=local ; sinon `cloudflare`. */
   readonly TURNSTILE_PROVIDER: 'fake' | 'cloudflare';
+  /** URL de base de SasPay (live, sandbox ou faux SasPay en local) ; cohérence vérifiée avec APP_ENV. */
+  readonly SASPAY_BASE_URL: string;
+  /** Domaine de l'e-mail technique exigé par SasPay (`u-<uuid>@<domaine>`, doc 08 § 5.1). */
+  readonly SASPAY_CUSTOMER_EMAIL_DOMAIN: string;
   /** Durée de mise en cache du résultat de santé, en ms (défaut 2000 ; 0 = désactivé). */
   readonly HEALTH_CACHE_TTL_MS?: string;
 }

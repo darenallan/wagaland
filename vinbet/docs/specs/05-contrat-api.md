@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *en attente de validation*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -148,7 +148,7 @@ Données **financières personnelles** : `Cache-Control: no-store` partout (DF-3
 - Pagination **stable** : une écriture ajoutée entre deux pages ne décale pas les pages suivantes (le curseur désigne un rang, pas un décalage).
 - `400 validation_failed` (`limit` hors bornes ou non entier, `cursor` mal formé ou illisible) · `401` · `403 profile_incomplete`.
 
-## 3 quater. Dépôts (L4) — à valider
+## 3 quater. Dépôts (L4) — validé
 
 Règles métier, états, SasPay : **doc 08**. Accès `withDb` → `requireSession` → `requireActive` (sauf le webhook). Réponses `Cache-Control: no-store`, jamais d'`ETag`. Un dépôt n'est visible que de son propriétaire (autrement `404 deposit_not_found`, identique à un id inconnu ou mal formé).
 

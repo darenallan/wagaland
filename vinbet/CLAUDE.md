@@ -6,7 +6,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ## État du projet
 
-- **Lots terminés : L0** (squelette, outillage, santé), **L1** (inscription et connexion par OTP), **L2** (catalogue des 5 jeux) et **L3** (grand livre et portefeuille) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Lot en cours : L4 (dépôts SasPay) — docs rédigés, validation presque complète** (doc 08 partie dépôt, `docs/vendor/saspay/`, compléments 04/05/11/13/14 ; décisions du doc 08 § 14 : restent **D-5** et **D-9** à confirmer) : **ne pas coder L4 avant la validation complète**. Valeurs fournies : dépôt 2 000 à 1 000 000 XOF ; pour L6 : mise 250 à 500 000 XOF, RTP d'Envol 97 % (doc 18 § 5). Reste côté L3 : les `REVOKE` du rôle applicatif (doc 07 § 10) à la création de l'infrastructure (I-06). Mettre à jour cette ligne à chaque fin de lot.
+- **Lots terminés : L0** (squelette, outillage, santé), **L1** (inscription et connexion par OTP), **L2** (catalogue des 5 jeux) et **L3** (grand livre et portefeuille) **en local + CI** — le déploiement staging attend les infos du doc 14 § 10 ; les vrais SMS (I-08) et les vraies clés Turnstile (I-09) aussi. **Lot en cours : L4 (dépôts SasPay) — docs validés le 7/12/2026, implémentation en cours** (doc 08 partie dépôt, `docs/vendor/saspay/`, compléments 04/05/11/13/14). Valeurs fournies : dépôt 2 000 à 1 000 000 XOF ; pour L6 : mise 250 à 500 000 XOF, RTP d'Envol 97 % (doc 18 § 5). Reste côté L3 : les `REVOKE` du rôle applicatif (doc 07 § 10) à la création de l'infrastructure (I-06). Mettre à jour cette ligne à chaque fin de lot.
 - Existant : monorepo complet (`apps/api`, `apps/web`, `apps/payout-relay`, `packages/shared`, `tools/`, `db/`), `docs/brand/`, `brand/logo/`, `themes/` (tokens CSS `--vb-*`, thèmes encre et indigo). Tables : `users`, `auth_identities`, `otp_challenges`, `sessions`, `audit_log` (ajout seul, triggers), `games` (5 jeux seedés par la migration), `ledger_accounts`, `ledger_entries`, `ledger_postings` (grand livre, ajout seul). Écrans : `/connexion`, `/bienvenue`, `/` (catalogue), `/jeux/[slug]`, `/portefeuille`. A/B des thèmes **50/50 pour tous**, sans consentement (DF-34).
 
 ## Documents à lire
@@ -24,7 +24,7 @@ Plateforme de jeux en ligne (PWA) pour 7 pays d'Afrique de l'Ouest, avec paiemen
 
 ### Les autres docs se rédigent au fur et à mesure
 
-Existent : **01, 02, 03, 14, 17, 18**, **07 (grand livre)**, **08 (paiements SasPay, partie dépôt — en attente de validation)**, et **04, 05, 06, 13** (validés le 6/12/2026 ; 04, 05 et 13 se complètent lot par lot), plus **10 (fiches courtes) et 11 (front)** (11 se complète lot par lot). Les autres (09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
+Existent : **01, 02, 03, 14, 17, 18**, **07 (grand livre)**, **08 (paiements SasPay, partie dépôt — validé)**, et **04, 05, 06, 13** (validés le 6/12/2026 ; 04, 05 et 13 se complètent lot par lot), plus **10 (fiches courtes) et 11 (front)** (11 se complète lot par lot). Les autres (09 socle jeux, 10 fiches complètes avant L6/L7, 12 back-office, 15 extensions conformité, 16 tests) sont rédigés **juste avant le lot qui en a besoin** (tableau du doc 17).
 
 Procédure au début de chaque lot :
 1. Lire dans le doc 17 la liste des docs requis du lot.

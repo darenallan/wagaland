@@ -1,6 +1,6 @@
 # 08 — Paiements SasPay (partie dépôt)
 
-> **Statut :** 📝 **décisions D-1 à D-4, D-6 à D-8 et D-10 validées par le porteur du projet le 7/12/2026 (D-1 et D-2 modifiées) ; D-5 et D-9 en attente de confirmation** (§ 14) · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** rédigée avant L5 (§ 13).
+> **Statut :** ✅ **validé par le porteur du projet le 7/12/2026** (les 10 décisions du § 14 ; D-1 et D-2 ont été modifiées par lui) · **implémentation de L4 en cours** · **Lot :** L4 · **Prérequis :** docs 01 (DF-06, DF-07, DF-16, DF-30, DF-32), 03 § 4, 04 § 2 quater, 05 § 3 quater, 07, 11 § 2 quater, 13, 14 · **Partie retrait :** rédigée avant L5 (§ 13).
 > **Principe :** SasPay encaisse, **nous** créditons. Aucun crédit sans `GET /payments/{id}/verify/` à `SUCCESS` ; un webhook n'est qu'un signal pour aller vérifier. Un dépôt est une **intention** (`deposits`) avec une machine d'état stricte ; le crédit et le changement d'état partent dans **la même transaction** (`postEntry`, doc 07).
 > **Source des faits SasPay :** copie locale `docs/vendor/saspay/` (OpenAPI + pages, voir son `README.md` pour les incohérences connues). Si quelque chose y manque : demander, ne rien inventer.
 
@@ -77,7 +77,7 @@ Interface `SaspayClient` (le reste du code ne connaît **que** cette interface e
 - **Enveloppe** : l'adaptateur accepte la forme plate **et** `{ success, data, code }` / `{ success: false, error: { message, code }, code }` ; une erreur de validation `{ champ: [messages] }` est lue aussi. Tout est validé par un schéma Valibot **lâche** (champs inconnus ignorés) : un champ attendu absent ou un `status` inconnu → `ProviderError('invalid_response')`, **jamais** un crédit.
 - **Montants** : `toSaspayAmount(2000) = "2000.00"` ; `fromSaspayAmount("2000.00") = 2000` ; `"2000.50"` → erreur (anomalie).
 - **Erreurs** (type `ProviderError`, `kind`) : `rejected` (4xx métier : `invalid_method`, `prepayment_otp_missing`, `invalid_customer`, `no_route_available`…), `conflict` (409), `auth` (401/403 : alerte de configuration, le joueur voit un message générique), `rate_limited` (429), `unavailable` (5xx, délai dépassé, réseau), `invalid_response`. **À la création** : connexion impossible, `5xx` ou `429` → **un** rejeu immédiat avec la même clé, puis, si l'échec persiste, `FAILED initiation_failed` et `503 deposit_provider_unavailable` ; **délai dépassé** (résultat incertain : SasPay a peut-être traité) → le dépôt reste `INITIATING`, la réponse est `201` avec `nextAction: wait`, et le cron rejoue (§ 8). Sur une **lecture**, on réessaie plus tard.
-- Pas de redirection suivie (`redirect: 'error'`), pas d'URL autre que `SASPAY_BASE_URL`. Aucun corps de requête ou de réponse n'est journalisé ; les numéros sont masqués (`maskPhone`) ; `otp` n'apparaît **nulle part** (logs, audit, base).
+- Pas de redirection suivie (`redirect: 'manual'` et toute réponse 3xx rejetée en `invalid_response` : `'error'` exige un drapeau de compatibilité workerd), pas d'URL autre que `SASPAY_BASE_URL`. Aucun corps de requête ou de réponse n'est journalisé ; les numéros sont masqués (`maskPhone`) ; `otp` n'apparaît **nulle part** (logs, audit, base).
 
 ### 5.1 Corps de `POST /payments/softpay/`
 
@@ -217,11 +217,11 @@ Hors périmètre de ce document pour L4 : relais Go, clé `PAYOUT`, `POST /payou
 | D-2 | Frais en `ADD_ON` (le joueur paie les frais en plus, on crédite exactement le montant demandé). **Aucune estimation chez nous** : la page de paiement affiche les frais. | ✅ validée le 7/12/2026 (modifiée : initialement « frais estimés affichés ») |
 | D-3 | E-mail technique `u-<uuid>@vinvest.win` ; application hébergée sur `vinbet.vinvest.win`. | ✅ domaine fourni le 7/12/2026 |
 | D-4 | Attente maximale **1 h** puis `EXPIRED` (revérifié 7 jours) ; le doc 14 est aligné. | ✅ validée le 7/12/2026 |
-| D-5 | Au plus **3 dépôts ouverts** à la fois et **10 créations de dépôt par heure** par joueur (une « création » = un appui sur « Payer » qui crée un dépôt, qu'il réussisse ou non) : freine l'envoi en rafale de demandes USSD et le *card testing*. | ⏳ explication donnée, en attente de confirmation |
+| D-5 | Au plus **3 dépôts ouverts** à la fois et **10 créations de dépôt par heure** par joueur (une « création » = un appui sur « Payer » qui crée un dépôt, qu'il réussisse ou non) : freine l'envoi en rafale de demandes USSD et le *card testing*. | ✅ validée le 7/12/2026 |
 | D-6 | Plage de montant de chaque réseau bornée par les paliers de SasPay. | ✅ validée le 7/12/2026 |
 | D-7 | Aucun plafond cumulé (jour/mois) en L4. | ✅ validée le 7/12/2026 |
 | D-8 | Pas de rejeu `retry` : un échec = un nouveau dépôt. | ✅ validée le 7/12/2026 |
-| D-9 | Checkout hébergé en repli seulement, implémenté en dernier (peut glisser sans bloquer le lot). | ⏳ en attente de confirmation |
+| D-9 | Checkout hébergé en repli seulement, implémenté en dernier (peut glisser sans bloquer le lot). | ✅ validée le 7/12/2026 |
 | D-10 | Rafraîchissement par le front toutes les 15 s tant que `PENDING` (au plus un appel SasPay par 5 s et par dépôt). | ✅ validée le 7/12/2026 |
 
 ## 15. Interdits

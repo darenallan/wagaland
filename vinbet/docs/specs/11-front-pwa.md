@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — en attente de validation** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — validés le 7/12/2026** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -55,7 +55,7 @@ Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 §
 - **Aucun bouton de dépôt ou de retrait en L3** (la caisse arrive en L4 et L5) : pas de lien mort. Un seul `h1` « Portefeuille » ; lien « ← Retour » vers `/`.
 - Accueil : un lien « Portefeuille » dans l'en-tête, **sans** solde (aucun appel supplémentaire sur l'accueil).
 
-## 2 quater. Écrans du lot L4 — Caisse → Dépôt (à valider)
+## 2 quater. Écrans du lot L4 — Caisse → Dépôt (validé)
 
 Surface **claire** (DF-34), mobile d'abord. Données : doc 05 § 3 quater. **Aucun stockage** (pas de `localStorage`) : l'identifiant du dépôt est dans l'URL, tout le reste se relit de l'API. Un seul `h1` par écran, lien « ← Retour ».
 

@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — en attente de validation)**. Les tables des autres lots (`withdrawals` L5, `game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**. Les tables des autres lots (`withdrawals` L5, `game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -318,7 +318,7 @@ Pourquoi un `account_seq` plutôt qu'une date : deux transactions qui touchent l
 
 Les droits SQL du rôle applicatif (`REVOKE …`) sont posés à la création de l'infrastructure (doc 07 § 10) ; les triggers ci-dessus valent déjà pour tout rôle.
 
-## 2 quater. Migration `20261207100000_deposits.sql` (L4) — à valider
+## 2 quater. Migration `20261207100000_deposits.sql` (L4) — validée
 
 Dépôts SasPay et webhooks reçus. Règles métier, états et transitions : **doc 08 §§ 4 à 9**. Ici : le schéma et les garanties portées par la base (même philosophie que le grand livre : la base refuse ce que le code ne doit jamais faire). Aucune clé étrangère du grand livre vers `deposits` : le lien est `ledger_entries.ref_type = 'deposit'` et `ref_id = deposits.id` (doc 07), plus `deposits.ledger_entry_id`.
 

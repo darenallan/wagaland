@@ -14,8 +14,11 @@ export async function runPurge(
   const log = createLogger(env.LOG_LEVEL, { job: 'purge' });
   const sql = createSql(env);
   try {
-    const otp =
-      await sql`DELETE FROM otp_challenges WHERE created_at < now() - interval '24 hours'`;
+    // Un défi rattaché à un retrait est conservé : c'est la preuve du code step-up (clé étrangère).
+    const otp = await sql`
+      DELETE FROM otp_challenges o
+       WHERE o.created_at < now() - interval '24 hours'
+         AND NOT EXISTS (SELECT 1 FROM withdrawals w WHERE w.otp_challenge_id = o.id)`;
     const sessions = await sql`
       DELETE FROM sessions
        WHERE absolute_expires_at < now() - interval '7 days'

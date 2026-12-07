@@ -37,6 +37,8 @@ export interface HarnessOptions {
   readonly envelope?: 'flat' | 'wrapped';
   readonly publicBaseUrl?: string;
   readonly writeTimeoutMs?: number;
+  /** Durée d'une réponse « qui ne vient jamais » du faux SasPay (ms, défaut 5 000). */
+  readonly timeoutHangMs?: number;
 }
 
 /** Branche le faux SasPay (en processus) sur l'adaptateur réel et sur la route de webhook. */
@@ -50,7 +52,7 @@ export function installFake(options: HarnessOptions = {}): Harness {
     webhookSecret: (env as unknown as Env).SASPAY_WEBHOOK_SECRET ?? '',
     envelope: options.envelope ?? 'flat',
     ...(options.publicBaseUrl === undefined ? {} : { publicBaseUrl: options.publicBaseUrl }),
-    timeoutHangMs: 5_000,
+    timeoutHangMs: options.timeoutHangMs ?? 5_000,
     deliver: async (request) => {
       const headers: Record<string, string> = { 'cf-connecting-ip': '203.0.113.10' };
       request.headers.forEach((value, key) => {

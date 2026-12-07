@@ -44,12 +44,19 @@ interface PhoneStats {
  * Contrôle des délais progressifs (doc 06 § 2) : à appeler DANS la transaction qui détient le
  * verrou du numéro, avant toute écriture.
  */
-async function enforceDelays(tx: Queryable, phone: string, ipHash: Uint8Array): Promise<number> {
+export type ChallengePurpose = 'auth' | 'withdrawal';
+
+export async function enforceDelays(
+  tx: Queryable,
+  phone: string,
+  ipHash: Uint8Array,
+  purpose: ChallengePurpose = 'auth',
+): Promise<number> {
   // 1) Blocage du numéro : 3 défis verrouillés en 1 h → bloqué jusqu'à ce que le 3e plus récent sorte de la fenêtre.
   const locked = await tx<{ retry: number }[]>`
     SELECT ceil(extract(epoch FROM (created_at + interval '1 hour') - now()))::int AS retry
       FROM otp_challenges
-     WHERE phone_e164 = ${phone} AND status = 'LOCKED' AND created_at > now() - interval '1 hour'
+     WHERE phone_e164 = ${phone} AND purpose = ${purpose} AND status = 'LOCKED' AND created_at > now() - interval '1 hour'
      ORDER BY created_at DESC OFFSET ${LOCKED_CHALLENGES_BEFORE_BLOCK - 1} LIMIT 1`;
   if (locked[0]) {
     throw new AppError('otp_rate_limited', {
@@ -60,12 +67,12 @@ async function enforceDelays(tx: Queryable, phone: string, ipHash: Uint8Array): 
   // 2) Délai progressif par numéro (24 h glissantes) : on lit le `resend_available_at` du dernier défi.
   const phoneRows = await tx<PhoneStats[]>`
     SELECT (SELECT count(*)::int FROM otp_challenges
-             WHERE phone_e164 = ${phone} AND created_at > now() - interval '24 hours') AS n,
+             WHERE phone_e164 = ${phone} AND purpose = ${purpose} AND created_at > now() - interval '24 hours') AS n,
            (SELECT resend_available_at FROM otp_challenges
-             WHERE phone_e164 = ${phone} AND created_at > now() - interval '24 hours'
+             WHERE phone_e164 = ${phone} AND purpose = ${purpose} AND created_at > now() - interval '24 hours'
              ORDER BY created_at DESC LIMIT 1) AS latest_resend,
            (SELECT ceil(extract(epoch FROM resend_available_at - now()))::int FROM otp_challenges
-             WHERE phone_e164 = ${phone} AND created_at > now() - interval '24 hours'
+             WHERE phone_e164 = ${phone} AND purpose = ${purpose} AND created_at > now() - interval '24 hours'
              ORDER BY created_at DESC LIMIT 1) AS retry_seconds`;
   const stats = phoneRows[0] ?? { n: 0, latest_resend: null, retry_seconds: null };
   if (stats.retry_seconds !== null && stats.retry_seconds > 0) {
@@ -79,7 +86,7 @@ async function enforceDelays(tx: Queryable, phone: string, ipHash: Uint8Array): 
     SELECT count(*)::int AS m,
            extract(epoch FROM now() - max(created_at))::float8 AS since_last
       FROM otp_challenges
-     WHERE ip_hash = ${ipHash} AND created_at > now() - interval '1 hour'`;
+     WHERE ip_hash = ${ipHash} AND purpose = ${purpose} AND created_at > now() - interval '1 hour'`;
   const ip = ipRows[0];
   const m = ip?.m ?? 0;
   if (m >= IP_FREE_SENDS_PER_HOUR && ip?.since_last !== null && ip?.since_last !== undefined) {

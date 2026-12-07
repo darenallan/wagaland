@@ -38,7 +38,9 @@ devRoutes.get('/last-otp', (c) => {
 devRoutes.post('/otp-reset', async (c) => {
   const sql = createSql(c.env);
   try {
-    await sql`DELETE FROM otp_challenges`;
+    await sql`
+      DELETE FROM otp_challenges o
+       WHERE NOT EXISTS (SELECT 1 FROM withdrawals w WHERE w.otp_challenge_id = o.id)`;
     clearFakeSmsOutbox();
     return c.body(null, 204);
   } finally {

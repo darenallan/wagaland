@@ -291,6 +291,11 @@ describe('getMyRates — retrait', () => {
           },
         },
         { country_code: 'CI', network_code: 'mtn_ci' },
+        {
+          country_code: 'CI',
+          network_code: 'moov_ci',
+          payout: { available: true, otp_required: true },
+        },
       ]),
     );
     const rates = await c.getMyRates();
@@ -303,5 +308,7 @@ describe('getMyRates — retrait', () => {
       ],
     });
     expect(rates[1]).toMatchObject({ payoutAvailable: false, payoutTiers: [] });
+    // Un réseau de retrait qui exige un OTP n'est pas géré en L5 : jamais proposé.
+    expect(rates[2]).toMatchObject({ payoutAvailable: false });
   });
 });

@@ -76,6 +76,7 @@ const RatesResponse = v.array(
       v.nullable(
         v.object({
           available: v.boolean(),
+          otp_required: v.optional(v.boolean(), false),
           tiers: v.optional(v.array(PayoutTier), []),
         }),
       ),
@@ -295,7 +296,8 @@ export function createSaspayClient(config: SaspayConfig, log: Logger): SaspayCli
           otpInstructions: nonEmpty(payin?.otp_instructions),
           minAmount: mins.length > 0 ? Math.min(...mins) : null,
           maxAmount: maxs.length > 0 ? Math.max(...maxs) : null,
-          payoutAvailable: r.payout?.available === true,
+          // Un réseau de retrait qui exige un OTP n'est pas géré en L5 (doc 08 § 17) : non disponible.
+          payoutAvailable: r.payout?.available === true && !r.payout.otp_required,
           payoutTiers: payoutTiers(r.payout?.tiers ?? []),
         };
       });

@@ -201,7 +201,10 @@ describe('Délais progressifs entre deux OTP (critères 6 et 7)', () => {
     );
     expect(res.status).toBe(200);
     // Défi précédent expiré à la main = envoi raté : le rang reste consommé.
-    await withSql((sql) => sql`UPDATE otp_challenges SET status = 'EXPIRED'`);
+    await withSql(
+      (sql) =>
+        sql`UPDATE otp_challenges SET status = 'EXPIRED' WHERE purpose = 'auth' AND status = 'PENDING'`,
+    );
     const again = await startOtp();
     expect(await errorCode(again.res)).toBe('otp_resend_too_soon');
   });

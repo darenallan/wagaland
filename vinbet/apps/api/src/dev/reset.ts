@@ -11,7 +11,11 @@ import type { Queryable } from '../lib/db.ts';
 export const RETIRED_PHONE_PREFIX = '+999';
 
 export async function resetAuthData(sql: Queryable): Promise<void> {
-  await sql`TRUNCATE auth_identities, otp_challenges, sessions`;
+  await sql`TRUNCATE auth_identities, sessions`;
+  // Un défi qui a servi à un retrait est une preuve (clé étrangère, ajout seul) : il reste.
+  await sql`
+    DELETE FROM otp_challenges o
+     WHERE NOT EXISTS (SELECT 1 FROM withdrawals w WHERE w.otp_challenge_id = o.id)`;
   await sql`
     UPDATE users
        SET phone_e164 = ${RETIRED_PHONE_PREFIX} || lpad((floor(random() * 1e12))::bigint::text, 12, '0')

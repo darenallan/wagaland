@@ -3,6 +3,8 @@ import type { Env, WebhookQueueMessage } from '../../env.ts';
 import { closeSql, createSql } from '../../lib/db.ts';
 import { createLogger } from '../../lib/logger.ts';
 import { saspayClientFor } from './client.ts';
+import { relayClientFor } from '../withdrawals/relay.ts';
+import { settleWithdrawal } from '../withdrawals/settle.ts';
 import { settleDeposit } from './settle.ts';
 
 const Message = v.object({
@@ -39,6 +41,22 @@ export async function processWebhookMessage(
       SELECT id FROM deposits WHERE saspay_payment_id = ${message.saspayPaymentId}`;
     const deposit = rows[0];
     if (!deposit) {
+      // Pas un dépôt : c'est peut-être un payout (retrait). Le webhook reste un simple signal (doc 08 § 22).
+      const payouts = await sql<{ id: string }[]>`
+        SELECT id FROM withdrawals WHERE saspay_payout_id = ${message.saspayPaymentId}`;
+      const withdrawal = payouts[0];
+      if (withdrawal) {
+        const result = await settleWithdrawal(
+          { sql, env, log, relay: relayClientFor(env, log) },
+          withdrawal.id,
+          { force: true },
+        );
+        if (result.providerError) return 'retry';
+        await sql`
+          UPDATE webhook_events SET processed_at = now(), outcome = ${result.changed ? 'settled' : 'ignored'}
+           WHERE id = ${message.webhookEventId}`;
+        return 'ack';
+      }
       if (attempt < UNKNOWN_PAYMENT_AFTER_ATTEMPTS) return 'retry';
       await sql`
         UPDATE webhook_events SET processed_at = now(), outcome = 'unknown_payment'

@@ -46,7 +46,7 @@ export interface Env {
   readonly WITHDRAWAL_LIMITER?: RateLimiter;
   /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
   readonly WEBHOOK_QUEUE?: Queue<WebhookQueueMessage>;
-  /** File des ordres de payout (L5, `vinbet-payout-orders`). Absente = l'envoi attend le cron (jamais de perte). */
+  /** File des ordres de payout (L5, `vinbet-payout-orders`). Absente : le cron envoie lui-même les ordres (jamais de perte). */
   readonly PAYOUT_QUEUE?: Queue<PayoutQueueMessage>;
 
   // Secrets (wrangler secret / .dev.vars) — doc 14 § 4

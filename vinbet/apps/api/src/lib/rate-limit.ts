@@ -21,3 +21,4 @@ export function rateLimit(pick: (env: HonoEnv['Bindings']) => RateLimiter | unde
 export const authLimit = rateLimit((env) => env.AUTH_LIMITER);
 export const readLimit = rateLimit((env) => env.READ_LIMITER);
 export const depositLimit = rateLimit((env) => env.DEPOSIT_LIMITER);
+export const withdrawalLimit = rateLimit((env) => env.WITHDRAWAL_LIMITER);

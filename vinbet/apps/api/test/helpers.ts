@@ -205,7 +205,12 @@ export async function count(table: 'users' | 'otp_challenges' | 'sessions'): Pro
       table === 'users'
         ? await sql<{ n: number }[]>`
             SELECT count(*)::int AS n FROM users WHERE phone_e164 NOT LIKE ${RETIRED_PHONE_PREFIX + '%'}`
-        : await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)}`;
+        : table === 'otp_challenges'
+          ? // Les défis de retrait servent de preuve (clé étrangère) et survivent à `resetDb`.
+            await sql<
+              { n: number }[]
+            >`SELECT count(*)::int AS n FROM otp_challenges WHERE purpose = 'auth'`
+          : await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)}`;
     return rows[0]?.n ?? 0;
   });
 }

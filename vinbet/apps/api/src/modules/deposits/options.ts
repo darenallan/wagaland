@@ -15,7 +15,7 @@ import { saspayClientFor } from './client.ts';
 const FRESH_MS = 60 * 60 * 1000;
 const STALE_MS = 24 * 60 * 60 * 1000;
 
-interface Snapshot {
+export interface Snapshot {
   readonly at: number;
   readonly networks: readonly ProviderNetwork[];
   readonly rates: readonly ProviderRate[];
@@ -41,7 +41,12 @@ async function refresh(client: SaspayClient, log: Logger): Promise<Snapshot | nu
   }
 }
 
-async function currentSnapshot(env: Env, log: Logger, now: number): Promise<Snapshot | null> {
+/** Dernière réponse (fraîche ≤ 1 h, ou ≤ 24 h en repli) de SasPay ; partagée avec les retraits. */
+export async function currentSnapshot(
+  env: Env,
+  log: Logger,
+  now: number,
+): Promise<Snapshot | null> {
   if (snapshot !== null && now - snapshot.at < FRESH_MS) return snapshot;
   let client: SaspayClient;
   try {

@@ -47,3 +47,15 @@ export async function parseBody<S extends v.GenericSchema>(
   }
   return result.output;
 }
+
+/** Valide la query string (premières valeurs). Paramètres inconnus ignorés ; l'erreur ne cite jamais la valeur reçue. */
+export function parseQuery<S extends v.GenericSchema>(
+  c: Context<HonoEnv>,
+  schema: S,
+): v.InferOutput<S> {
+  const result = v.safeParse(schema, c.req.query());
+  if (!result.success) {
+    throw new AppError('validation_failed', { details: { fields: fieldsOf(result.issues) } });
+  }
+  return result.output;
+}

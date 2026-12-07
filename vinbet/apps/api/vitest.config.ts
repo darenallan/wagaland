@@ -18,6 +18,9 @@ export default defineConfig({
           OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789abcdef',
           SMS_PROVIDER: 'fake',
           TURNSTILE_PROVIDER: 'fake',
+          // Tests de propriétés du grand livre (doc 07 § 7) : graine rejouable, nombre de séquences.
+          PROPERTY_SEED: process.env.PROPERTY_SEED ?? '20261206',
+          PROPERTY_RUNS: process.env.PROPERTY_RUNS ?? '50',
         },
       },
     }),

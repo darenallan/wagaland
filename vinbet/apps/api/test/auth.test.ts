@@ -402,7 +402,9 @@ describe('GET/PATCH /api/me et sessions (critères 10 à 13)', () => {
     const res = await patch('/api/me', body, { cookie });
     expect(res.status).toBe(400);
     expect(await errorCode(res)).toBe('validation_failed');
-    const status = await withSql((sql) => sql<{ status: string }[]>`SELECT status FROM users`);
+    const status = await withSql(
+      (sql) => sql<{ status: string }[]>`SELECT status FROM users WHERE phone_e164 = ${BF_E164}`,
+    );
     expect(status[0]?.status).toBe('PENDING_PROFILE');
   });
 

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { createApp } from '../src/app.ts';
+import { RETIRED_PHONE_PREFIX, resetAuthData } from '../src/dev/reset.ts';
 import type { Env } from '../src/env.ts';
 import { closeSql, createSql, type Sql } from '../src/lib/db.ts';
 import { FAKE_TURNSTILE_OK_TOKEN } from '../src/providers/turnstile/index.ts';
@@ -68,10 +69,10 @@ export async function withSql<T>(fn: (sql: Sql) => Promise<T>): Promise<T> {
   }
 }
 
-/** Vide les tables de l'authentification (`audit_log` est en ajout seul : jamais vidé). */
+/** Remet l'authentification à zéro (`audit_log` et le grand livre sont en ajout seul : jamais vidés). */
 export async function resetDb(): Promise<void> {
   await withSql(async (sql) => {
-    await sql`TRUNCATE users, auth_identities, otp_challenges, sessions CASCADE`;
+    await resetAuthData(sql);
   });
   clearFakeSmsOutbox();
 }
@@ -198,7 +199,12 @@ export async function errorDetails(res: Response): Promise<Record<string, unknow
 
 export async function count(table: 'users' | 'otp_challenges' | 'sessions'): Promise<number> {
   return withSql(async (sql) => {
-    const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)}`;
+    // Les utilisateurs « retirés » par `resetDb` (numéro +999…) ne comptent pas.
+    const rows =
+      table === 'users'
+        ? await sql<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM users WHERE phone_e164 NOT LIKE ${RETIRED_PHONE_PREFIX + '%'}`
+        : await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)}`;
     return rows[0]?.n ?? 0;
   });
 }

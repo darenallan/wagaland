@@ -3,6 +3,7 @@ import type { HonoEnv } from '../env.ts';
 import { closeSql, createSql } from '../lib/db.ts';
 import { AppError } from '../lib/errors.ts';
 import { clearFakeSmsOutbox, lastFakeSms } from '../providers/sms/fake.ts';
+import { resetAuthData } from './reset.ts';
 
 /**
  * Routes réservées à `APP_ENV=local` (doc 14 § 1). Ce module n'est JAMAIS chargé ailleurs :
@@ -22,8 +23,8 @@ devRoutes.get('/ping', (c) => c.json({ pong: true, env: c.env.APP_ENV }));
  * `GET /api/_dev/last-otp?phone=+226…` — dernier SMS fictif envoyé à ce numéro (doc 05 § 3).
  * `POST /api/_dev/otp-reset` — supprime les défis OTP (tests E2E : les délais progressifs imposent
  * sinon d'attendre entre deux connexions du même numéro).
- * `POST /api/_dev/auth-reset` — vide comptes, sessions et défis (tests E2E déterministes ; le
- * journal d'audit, en ajout seul, est conservé).
+ * `POST /api/_dev/auth-reset` — vide sessions et défis et « retire » les comptes (libère leur numéro ;
+ * ni les comptes ni le grand livre ne se suppriment, DF-30). Le journal d'audit est conservé.
  */
 devRoutes.get('/last-otp', (c) => {
   const phone = c.req.query('phone') ?? '';
@@ -48,7 +49,7 @@ devRoutes.post('/otp-reset', async (c) => {
 devRoutes.post('/auth-reset', async (c) => {
   const sql = createSql(c.env);
   try {
-    await sql`TRUNCATE users, auth_identities, otp_challenges, sessions CASCADE`;
+    await resetAuthData(sql);
     clearFakeSmsOutbox();
     return c.body(null, 204);
   } finally {

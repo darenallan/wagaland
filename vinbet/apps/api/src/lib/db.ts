@@ -10,9 +10,9 @@ import type { Env } from '../env.ts';
  */
 export type Sql = ReturnType<typeof createSql>;
 
-export function createSql(env: Pick<Env, 'HYPERDRIVE'>) {
+export function createSql(env: Pick<Env, 'HYPERDRIVE'>, options: { max?: number } = {}) {
   return postgres(env.HYPERDRIVE.connectionString, {
-    max: 5,
+    max: options.max ?? 5,
     // Hyperdrive recommande de ne pas introspecter les types à chaque connexion.
     fetch_types: false,
     connect_timeout: 3,

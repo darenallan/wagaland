@@ -4,9 +4,9 @@ name: vinbet-ci
 
 on:
   push:
-    paths: ['vinbet/**', '.github/workflows/vinbet-ci.yml']
+    paths: ["vinbet/**", ".github/workflows/vinbet-ci.yml"]
   pull_request:
-    paths: ['vinbet/**', '.github/workflows/vinbet-ci.yml']
+    paths: ["vinbet/**", ".github/workflows/vinbet-ci.yml"]
 
 # Moindre privilège : lecture seule du dépôt.
 permissions:
@@ -24,7 +24,7 @@ env:
   # Valeurs factices, propres au service PostgreSQL jetable de ce job.
   DATABASE_URL: postgres://vinbet:vinbet@localhost:5432/vinbet?sslmode=disable
   TEST_DATABASE_URL: postgres://vinbet:vinbet@localhost:5432/vinbet_test?sslmode=disable
-  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_SEND_METRICS: "false"
 
 jobs:
   node:
@@ -38,7 +38,7 @@ jobs:
           POSTGRES_USER: vinbet
           POSTGRES_PASSWORD: vinbet
           POSTGRES_DB: vinbet
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U vinbet -d vinbet"
           --health-interval 5s --health-timeout 3s --health-retries 10
@@ -60,6 +60,8 @@ jobs:
         run: PGPASSWORD=vinbet psql -h localhost -U vinbet -d vinbet -c 'CREATE DATABASE vinbet_test'
       - name: Tests (PostgreSQL réel)
         run: npm test
+      - name: Invariants du grand livre (base de test, après les tests de propriétés)
+        run: npm run check:invariants -- --test
       - name: Build (web puis Worker)
         run: npm run build
       - name: Migrations sur base vierge (up, rollback, up)
@@ -81,7 +83,7 @@ jobs:
           POSTGRES_USER: vinbet
           POSTGRES_PASSWORD: vinbet
           POSTGRES_DB: vinbet
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U vinbet -d vinbet"
           --health-interval 5s --health-timeout 3s --health-retries 10

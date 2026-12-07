@@ -8,6 +8,7 @@ import {
   type CheckoutStatus,
   type InitPaymentInput,
   type InitPaymentResult,
+  type PayoutFeeTier,
   type PaymentStatus,
   type ProviderNetwork,
   type ProviderRate,
@@ -49,6 +50,14 @@ const NetworksPage = v.object({
   next: optStr,
 });
 const Tier = v.object({ min_amount: optAny, max_amount: optAny });
+const PayoutTier = v.object({
+  min_amount: optAny,
+  max_amount: optAny,
+  percent: optAny,
+  fixed: optAny,
+  floor_amount: optAny,
+  cap_amount: optAny,
+});
 const RatesResponse = v.array(
   v.object({
     country_code: v.string(),
@@ -63,8 +72,53 @@ const RatesResponse = v.array(
         }),
       ),
     ),
+    payout: v.optional(
+      v.nullable(
+        v.object({
+          available: v.boolean(),
+          tiers: v.optional(v.array(PayoutTier), []),
+        }),
+      ),
+    ),
   }),
 );
+
+/** `"1.800"` → 1800 (millièmes de pour cent) ; `null` si ce n'est pas un pourcentage lisible. */
+function percentMilli(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{1,3})(?:\.(\d{1,6}))?$/.exec(raw.trim());
+  if (!m) return null;
+  const milli = Math.ceil(Number(`${m[1] ?? '0'}.${m[2] ?? '0'}`) * 1000 - 1e-9);
+  return Number.isSafeInteger(milli) ? milli : null;
+}
+
+function payoutTiers(
+  tiers: readonly {
+    min_amount?: unknown;
+    max_amount?: unknown;
+    percent?: unknown;
+    fixed?: unknown;
+    floor_amount?: unknown;
+    cap_amount?: unknown;
+  }[],
+): PayoutFeeTier[] {
+  const out: PayoutFeeTier[] = [];
+  for (const t of tiers) {
+    const pct = percentMilli(t.percent);
+    const min = ceilSaspayAmount(t.min_amount);
+    const fixed = ceilSaspayAmount(t.fixed ?? '0.00');
+    if (pct === null || min === null || fixed === null) continue; // palier illisible : ignoré (estimation seulement)
+    out.push({
+      minAmount: min,
+      maxAmount: floorSaspayAmount(t.max_amount),
+      percentMilli: pct,
+      fixed,
+      floor: ceilSaspayAmount(t.floor_amount),
+      cap: ceilSaspayAmount(t.cap_amount),
+    });
+  }
+  return out;
+}
 const CheckoutCreateResponse = v.object({ id: uuid, checkout_url: v.string() });
 const CheckoutStatusResponse = v.object({
   status: v.string(),
@@ -241,6 +295,8 @@ export function createSaspayClient(config: SaspayConfig, log: Logger): SaspayCli
           otpInstructions: nonEmpty(payin?.otp_instructions),
           minAmount: mins.length > 0 ? Math.min(...mins) : null,
           maxAmount: maxs.length > 0 ? Math.max(...maxs) : null,
+          payoutAvailable: r.payout?.available === true,
+          payoutTiers: payoutTiers(r.payout?.tiers ?? []),
         };
       });
     },

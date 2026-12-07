@@ -19,6 +19,12 @@ export interface WebhookQueueMessage {
   readonly event: string;
 }
 
+/** Message de la file des ordres de payout (L5, doc 08 § 18) : seulement l'identifiant, tout le reste vient de la base. */
+export interface PayoutQueueMessage {
+  readonly v: 1;
+  readonly withdrawalId: string;
+}
+
 export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
@@ -36,8 +42,12 @@ export interface Env {
   /** Webhooks SasPay : 600 req / 60 s par IP (L4). */
   readonly WEBHOOK_LIMITER?: RateLimiter;
   readonly DEPOSIT_LIMITER?: RateLimiter;
+  /** Routes de retrait (OTP, création, lecture) : 30 req / 60 s par IP (L5). */
+  readonly WITHDRAWAL_LIMITER?: RateLimiter;
   /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
   readonly WEBHOOK_QUEUE?: Queue<WebhookQueueMessage>;
+  /** File des ordres de payout (L5, `vinbet-payout-orders`). Absente = l'envoi attend le cron (jamais de perte). */
+  readonly PAYOUT_QUEUE?: Queue<PayoutQueueMessage>;
 
   // Secrets (wrangler secret / .dev.vars) — doc 14 § 4
   /** ≥ 32 caractères aléatoires : HMAC des codes OTP et hachage des IP. */
@@ -50,6 +60,12 @@ export interface Env {
   readonly SASPAY_WEBHOOK_SECRET?: string;
   /** Ancien secret, accepté en plus du courant pendant une rotation uniquement. */
   readonly SASPAY_WEBHOOK_SECRET_PREVIOUS?: string;
+
+  /** Clé HMAC des ordres envoyés au relais (≥ 32 caractères) ; la clé SasPay PAYOUT n'est JAMAIS ici (L5). */
+  readonly PAYOUT_ORDER_HMAC_KEY?: string;
+  /** Jeton de service Cloudflare Access devant le Tunnel du relais (L5). */
+  readonly PAYOUT_RELAY_ACCESS_CLIENT_ID?: string;
+  readonly PAYOUT_RELAY_ACCESS_CLIENT_SECRET?: string;
 
   // Variables (wrangler.jsonc)
   readonly APP_ENV: AppEnvName;
@@ -67,6 +83,14 @@ export interface Env {
   readonly SASPAY_BASE_URL: string;
   /** Domaine de l'e-mail technique exigé par SasPay (`u-<uuid>@<domaine>`, doc 08 § 5.1). */
   readonly SASPAY_CUSTOMER_EMAIL_DOMAIN: string;
+  /** URL publique (Cloudflare Access) du relais de payout ; `https`, ou `http://localhost` en local (L5). */
+  readonly PAYOUT_RELAY_URL?: string;
+  /** Approbation automatique : montant maximal d'un retrait, en XOF (défaut 50 000 ; doc 08 § 26, W-3). */
+  readonly WITHDRAWAL_AUTO_APPROVE_MAX?: string;
+  /** Approbation automatique : cumul maximal sur 24 h par joueur, en XOF (défaut 100 000). */
+  readonly WITHDRAWAL_AUTO_APPROVE_DAILY_MAX?: string;
+  /** `true` = nouveaux retraits refusés (`withdrawals_paused`) ; les retraits en cours continuent (W-9). */
+  readonly WITHDRAWALS_PAUSED?: string;
   /** Durée de mise en cache du résultat de santé, en ms (défaut 2000 ; 0 = désactivé). */
   readonly HEALTH_CACHE_TTL_MS?: string;
 }

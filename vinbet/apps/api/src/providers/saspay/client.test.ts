@@ -267,3 +267,41 @@ describe('getMyRates', () => {
     });
   });
 });
+
+describe('getMyRates — retrait', () => {
+  it('paliers de frais de payout en entiers et millièmes de pour cent', async () => {
+    const { c } = client(() =>
+      json([
+        {
+          country_code: 'CI',
+          network_code: 'orange_ci',
+          payout: {
+            available: true,
+            tiers: [
+              {
+                min_amount: '0.00',
+                max_amount: '500000.00',
+                percent: '1.800',
+                fixed: '0.00',
+                floor_amount: null,
+                cap_amount: '5000.00',
+              },
+              { min_amount: 'oups', max_amount: null, percent: '1.0' },
+            ],
+          },
+        },
+        { country_code: 'CI', network_code: 'mtn_ci' },
+      ]),
+    );
+    const rates = await c.getMyRates();
+    expect(rates[0]).toMatchObject({
+      payoutAvailable: true,
+      payinAvailable: false,
+      // Le palier illisible est ignoré : il ne sert qu'à une estimation.
+      payoutTiers: [
+        { minAmount: 0, maxAmount: 500_000, percentMilli: 1800, fixed: 0, floor: null, cap: 5000 },
+      ],
+    });
+    expect(rates[1]).toMatchObject({ payoutAvailable: false, payoutTiers: [] });
+  });
+});

@@ -46,7 +46,20 @@ export interface ProviderNetwork {
   readonly isActive: boolean;
 }
 
-/** Une ligne de `GET /pricing/my-rates/` réduite à ce dont nous avons besoin pour le dépôt. */
+/**
+ * Palier de frais d'un payout (`payout.tiers` de `my-rates`) : pourcentage en millièmes de pour cent
+ * (`"1.800"` → 1800), montants en XOF entiers. Sert UNIQUEMENT à l'estimation affichée (« environ »).
+ */
+export interface PayoutFeeTier {
+  readonly minAmount: Xof;
+  readonly maxAmount: Xof | null;
+  readonly percentMilli: number;
+  readonly fixed: Xof;
+  readonly floor: Xof | null;
+  readonly cap: Xof | null;
+}
+
+/** Une ligne de `GET /pricing/my-rates/` réduite à ce dont nous avons besoin (dépôt et retrait). */
 export interface ProviderRate {
   readonly countryCode: string;
   readonly networkCode: string;
@@ -56,6 +69,9 @@ export interface ProviderRate {
   /** Bornes (XOF entiers) de l'ensemble des paliers de dépôt ; `null` si aucun palier exploitable. */
   readonly minAmount: Xof | null;
   readonly maxAmount: Xof | null;
+  /** Retrait possible sur ce réseau (L5) ; `false` si `payout` est absent. */
+  readonly payoutAvailable: boolean;
+  readonly payoutTiers: readonly PayoutFeeTier[];
 }
 
 export interface InitPaymentInput {

@@ -6,3 +6,8 @@ OTP_PEPPER=local-dev-pepper-not-a-secret-0123456789abcdef
 # Le vrai sandbox exige les clés sk_test_… et le secret de webhook du tableau de bord SasPay (doc 14 § 10, I-10).
 SASPAY_PAYIN_KEY=sk_test_fake_local_only
 SASPAY_WEBHOOK_SECRET=whsec_fake_local_only
+# Retraits (L5) : clé HMAC des ordres de payout (≥ 32 caractères) partagée avec le faux relais local, et jeton Cloudflare Access factice.
+# La clé SasPay PAYOUT n'existe JAMAIS dans le Worker : seul le relais la détient (doc 08 § 21).
+PAYOUT_ORDER_HMAC_KEY=dev-payout-order-key-local-only-0123456789abcdef
+PAYOUT_RELAY_ACCESS_CLIENT_ID=local-access-client-id
+PAYOUT_RELAY_ACCESS_CLIENT_SECRET=local-access-client-secret

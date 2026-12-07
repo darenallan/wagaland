@@ -46,11 +46,21 @@
     { "name": "WEBHOOK_LIMITER", "namespace_id": "1004", "simple": { "limit": 600, "period": 60 } },
     // L4 : créations et rafraîchissements de dépôts (indépendants de l'authentification), par IP.
     { "name": "DEPOSIT_LIMITER", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
+    // L5 : routes de retrait (OTP de retrait, création, lecture, annulation), par IP.
+    {
+      "name": "WITHDRAWAL_LIMITER",
+      "namespace_id": "1006",
+      "simple": { "limit": 30, "period": 60 },
+    },
   ],
 
   // L4 : file des webhooks SasPay (producteur : POST /api/webhooks/saspay ; consommateur : ce Worker).
   "queues": {
-    "producers": [{ "binding": "WEBHOOK_QUEUE", "queue": "vinbet-saspay-webhooks" }],
+    "producers": [
+      { "binding": "WEBHOOK_QUEUE", "queue": "vinbet-saspay-webhooks" },
+      // L5 : ordres de payout (producteur : création/approbation d'un retrait et cron ; consommateur : ce Worker).
+      { "binding": "PAYOUT_QUEUE", "queue": "vinbet-payout-orders" },
+    ],
     "consumers": [
       {
         "queue": "vinbet-saspay-webhooks",
@@ -58,11 +68,18 @@
         "max_retries": 10,
         "dead_letter_queue": "vinbet-dlq",
       },
+      // L5 : 6 nouvelles tentatives (10, 30, 120, 300, 600, 1800 s, gérées par le consommateur) puis UNKNOWN en base.
+      {
+        "queue": "vinbet-payout-orders",
+        "max_batch_size": 5,
+        "max_retries": 6,
+        "dead_letter_queue": "vinbet-dlq",
+      },
     ],
   },
 
-  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts. L1 : purge (horaire) ; L4 : + webhook_events.
-  // L4 : rapprochement quotidien avec SasPay + invariants du grand livre (03:00 UTC).
+  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts ; L5 : + envoi/vérification des retraits. L1 : purge (horaire) ; L4 : + webhook_events.
+  // L4 : rapprochement quotidien avec SasPay + invariants du grand livre (03:00 UTC) ; L5 : + payouts.
   "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"] },
 
   "vars": {
@@ -79,6 +96,13 @@
     "SASPAY_BASE_URL": "http://localhost:8788/api/v1",
     // Domaine de l'e-mail technique exigé par SasPay (I-14) ; `vinbet.test` en local, `vinvest.win` ailleurs.
     "SASPAY_CUSTOMER_EMAIL_DOMAIN": "vinbet.test",
+    // L5 : faux relais de payout en local (tools/fake-saspay, monté sous /relay). Réel : URL Cloudflare Access du relais (I-11).
+    "PAYOUT_RELAY_URL": "http://localhost:8788/relay",
+    // L5 : approbation automatique des retraits (W-3) ; en XOF. Au-delà, validation manuelle.
+    "WITHDRAWAL_AUTO_APPROVE_MAX": "50000",
+    "WITHDRAWAL_AUTO_APPROVE_DAILY_MAX": "100000",
+    // L5 : interrupteur d'urgence (W-9) : "true" refuse les NOUVEAUX retraits.
+    "WITHDRAWALS_PAUSED": "false",
   },
 
   // Les blocs "env.staging" et "env.production" seront ajoutés avec les informations d'infrastructure

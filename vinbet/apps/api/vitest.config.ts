@@ -22,6 +22,10 @@ export default defineConfig({
           SASPAY_PAYIN_KEY: 'sk_test_fake_local_only',
           SASPAY_WEBHOOK_SECRET: 'whsec_test_secret_0123456789abcdef',
           SASPAY_WEBHOOK_SECRET_PREVIOUS: 'whsec_test_previous_0123456789abcdef',
+          // Retraits (L5) : clé factice des ordres (celle des vecteurs partagés) ; le faux relais tourne en processus.
+          PAYOUT_ORDER_HMAC_KEY: 'test-payout-order-key-0123456789abcdef-NOT-A-SECRET',
+          PAYOUT_RELAY_ACCESS_CLIENT_ID: 'test-access-id',
+          PAYOUT_RELAY_ACCESS_CLIENT_SECRET: 'test-access-secret',
           // Tests de propriétés du grand livre (doc 07 § 7) : graine rejouable, nombre de séquences.
           PROPERTY_SEED: process.env.PROPERTY_SEED ?? '20261206',
           PROPERTY_RUNS: process.env.PROPERTY_RUNS ?? '50',

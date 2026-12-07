@@ -1,5 +1,4 @@
-// Package server expose l'API HTTP du relais. En L0 : uniquement /healthz.
-// Les routes d'ordres de payout arrivent en L5 (doc 08).
+// Package server expose l'API HTTP du relais : /healthz (L0) et les routes d'ordres de payout (L5, doc 08 § 21).
 package server
 
 import (
@@ -10,10 +9,10 @@ import (
 )
 
 // New construit le serveur HTTP avec des délais stricts (pas de connexion lente qui s'éternise).
-func New(addr string, logger *slog.Logger) *http.Server {
+func New(addr string, deps Deps) *http.Server {
 	return &http.Server{
 		Addr:              addr,
-		Handler:           Handler(logger),
+		Handler:           Handler(deps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -23,9 +22,13 @@ func New(addr string, logger *slog.Logger) *http.Server {
 }
 
 // Handler routage de base ; toute route inconnue répond 404 JSON.
-func Handler(logger *slog.Logger) http.Handler {
+func Handler(deps Deps) http.Handler {
+	logger := deps.Logger
+	p := &payouts{Deps: deps}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("POST /v1/payouts", p.create)
+	mux.HandleFunc("POST /v1/payouts/verify", p.verify)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 	})

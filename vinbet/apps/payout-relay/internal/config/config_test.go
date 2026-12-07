@@ -12,13 +12,15 @@ const goodKey = "0123456789abcdef0123456789abcdef" // 32 octets
 
 func validEnv() map[string]string {
 	return map[string]string{
-		EnvSaspayBaseURL:    "https://sandbox-api.saspay.me/api/v1/",
-		EnvSaspayPayoutKey:  "sk_test_payout_secret",
-		EnvOrderHMACKey:     goodKey,
-		EnvListenAddr:       "127.0.0.1:8080",
-		EnvAllowedCountries: "BF,CI,BJ,TG,SN,ML,NE",
-		EnvMaxOrderAmount:   "500000",
-		EnvMaxDailyAmount:   "5000000",
+		EnvSaspayBaseURL:       "https://sandbox-api.saspay.me/api/v1/",
+		EnvSaspayPayoutKey:     "sk_test_payout_secret",
+		EnvOrderHMACKey:        goodKey,
+		EnvListenAddr:          "127.0.0.1:8080",
+		EnvAllowedCountries:    "BF,CI,BJ,TG,SN,ML,NE",
+		EnvMaxOrderAmount:      "500000",
+		EnvMaxDailyAmount:      "5000000",
+		EnvStateDir:            "/var/lib/vinbet-payout-relay",
+		EnvCustomerEmailDomain: "vinvest.win",
 	}
 }
 
@@ -84,6 +86,10 @@ func TestLoad_Rejects(t *testing.T) {
 		{"montant nul", EnvMaxOrderAmount, "0"},
 		{"montant négatif", EnvMaxDailyAmount, "-5"},
 		{"plafond journalier sous le plafond d'ordre", EnvMaxDailyAmount, "1000"},
+		{"dossier d'état relatif", EnvStateDir, "state"},
+		{"dossier d'état multiple", EnvStateDir, "/a:/b"},
+		{"domaine d'e-mail invalide", EnvCustomerEmailDomain, "pas un domaine"},
+		{"pause invalide", EnvPaused, "peut-être"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

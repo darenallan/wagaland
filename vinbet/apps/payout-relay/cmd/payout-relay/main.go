@@ -14,6 +14,9 @@ import (
 	"time"
 
 	"github.com/darenallan/wagaland/vinbet/payout-relay/internal/config"
+	"github.com/darenallan/wagaland/vinbet/payout-relay/internal/journal"
+	"github.com/darenallan/wagaland/vinbet/payout-relay/internal/order"
+	"github.com/darenallan/wagaland/vinbet/payout-relay/internal/saspay"
 	"github.com/darenallan/wagaland/vinbet/payout-relay/internal/server"
 )
 
@@ -32,7 +35,23 @@ func run() int {
 	}
 	logger.Info("démarrage", "config", cfg)
 
-	srv := server.New(cfg.ListenAddr, logger)
+	jr, err := journal.Open(cfg.StateDir, cfg.MaxDailyAmount, time.Now)
+	if err != nil {
+		logger.Error("journal inutilisable", "err", err.Error())
+		return 1
+	}
+	defer jr.Close()
+
+	srv := server.New(cfg.ListenAddr, server.Deps{
+		Logger:      logger,
+		HMACKey:     cfg.OrderHMACKey,
+		Rules:       order.Rules{AllowedCountries: cfg.AllowedCountries, MaxOrderAmount: cfg.MaxOrderAmount},
+		EmailDomain: cfg.EmailDomain,
+		Paused:      cfg.Paused,
+		Journal:     jr,
+		Provider:    saspay.New(cfg.SaspayBaseURL, cfg.SaspayPayoutKey, nil),
+		Now:         time.Now,
+	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

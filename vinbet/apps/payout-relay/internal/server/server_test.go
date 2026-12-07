@@ -15,7 +15,7 @@ func discardLogger() *slog.Logger { return slog.New(slog.NewJSONHandler(io.Disca
 
 func TestHealthz(t *testing.T) {
 	rec := httptest.NewRecorder()
-	Handler(discardLogger()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	Handler(Deps{Logger: discardLogger()}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("statut %d, attendu 200", rec.Code)
@@ -38,7 +38,7 @@ func TestHealthz(t *testing.T) {
 func TestHealthzRefusesOtherMethods(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
 		rec := httptest.NewRecorder()
-		Handler(discardLogger()).ServeHTTP(rec, httptest.NewRequest(method, "/healthz", nil))
+		Handler(Deps{Logger: discardLogger()}).ServeHTTP(rec, httptest.NewRequest(method, "/healthz", nil))
 		if rec.Code == http.StatusOK {
 			t.Errorf("%s /healthz ne doit pas répondre 200", method)
 		}
@@ -47,7 +47,7 @@ func TestHealthzRefusesOtherMethods(t *testing.T) {
 
 func TestUnknownRouteIs404JSON(t *testing.T) {
 	rec := httptest.NewRecorder()
-	Handler(discardLogger()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/payouts", nil))
+	Handler(Deps{Logger: discardLogger()}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/payouts", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("statut %d, attendu 404", rec.Code)
 	}
@@ -61,14 +61,14 @@ func TestLoggingNeverRecordsHeadersOrBody(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(&sb, nil))
 	req := httptest.NewRequest(http.MethodGet, "/healthz", strings.NewReader("corps-secret"))
 	req.Header.Set("CF-Access-Client-Secret", "secret-en-tete")
-	Handler(logger).ServeHTTP(httptest.NewRecorder(), req)
+	Handler(Deps{Logger: logger}).ServeHTTP(httptest.NewRecorder(), req)
 	if strings.Contains(sb.String(), "secret") {
 		t.Errorf("le journal contient des données sensibles : %s", sb.String())
 	}
 }
 
 func TestServerTimeoutsAreSet(t *testing.T) {
-	s := New("127.0.0.1:0", discardLogger())
+	s := New("127.0.0.1:0", Deps{Logger: discardLogger()})
 	if s.ReadHeaderTimeout <= 0 || s.ReadTimeout <= 0 || s.WriteTimeout <= 0 || s.IdleTimeout <= 0 {
 		t.Fatal("les délais du serveur doivent tous être définis")
 	}

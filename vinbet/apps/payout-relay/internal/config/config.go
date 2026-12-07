@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -25,10 +26,18 @@ const (
 	EnvAllowedCountries = "ALLOWED_COUNTRIES"
 	EnvMaxOrderAmount   = "MAX_ORDER_AMOUNT"
 	EnvMaxDailyAmount   = "MAX_DAILY_AMOUNT"
+	// EnvStateDir : dossier inscriptible du journal des ordres (systemd : StateDirectory, STATE_DIRECTORY).
+	EnvStateDir = "STATE_DIRECTORY"
+	// EnvCustomerEmailDomain : domaine de l'e-mail technique exigé par SasPay (w-<ordre>@domaine).
+	EnvCustomerEmailDomain = "CUSTOMER_EMAIL_DOMAIN"
+	// EnvPaused (optionnelle) : "true" refuse tout nouvel ordre (503), sans arrêter le service.
+	EnvPaused = "RELAY_PAUSED"
 )
 
 // MinHMACKeyBytes est la longueur minimale de la clé de signature des ordres.
 const MinHMACKeyBytes = 32
+
+var emailDomain = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$`)
 
 // supportedCountries est la liste fermée des 7 pays (DF-03, source : packages/shared/src/countries.ts).
 var supportedCountries = map[string]struct{}{
@@ -44,6 +53,9 @@ type Config struct {
 	AllowedCountries []string
 	MaxOrderAmount   int64 // XOF, entier
 	MaxDailyAmount   int64 // XOF, entier
+	StateDir         string
+	EmailDomain      string
+	Paused           bool
 }
 
 // LogValue implémente slog.LogValuer : les secrets ne sortent jamais dans un log.
@@ -56,6 +68,8 @@ func (c Config) LogValue() slog.Value {
 		slog.Any("allowed_countries", c.AllowedCountries),
 		slog.Int64("max_order_amount", c.MaxOrderAmount),
 		slog.Int64("max_daily_amount", c.MaxDailyAmount),
+		slog.String("state_dir", c.StateDir),
+		slog.Bool("paused", c.Paused),
 	)
 }
 
@@ -134,6 +148,30 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.MaxDailyAmount = positiveInt(get, EnvMaxDailyAmount, &errs)
 	if cfg.MaxOrderAmount > 0 && cfg.MaxDailyAmount > 0 && cfg.MaxDailyAmount < cfg.MaxOrderAmount {
 		fail("%s doit être supérieur ou égal à %s", EnvMaxDailyAmount, EnvMaxOrderAmount)
+	}
+
+	if raw := get(EnvStateDir); raw == "" {
+		fail("%s manquante", EnvStateDir)
+	} else if !strings.HasPrefix(raw, "/") || strings.Contains(raw, ":") {
+		fail("%s invalide : chemin absolu unique attendu", EnvStateDir)
+	} else {
+		cfg.StateDir = raw
+	}
+
+	if raw := get(EnvCustomerEmailDomain); raw == "" {
+		fail("%s manquante", EnvCustomerEmailDomain)
+	} else if !emailDomain.MatchString(raw) {
+		fail("%s invalide : nom de domaine attendu", EnvCustomerEmailDomain)
+	} else {
+		cfg.EmailDomain = strings.ToLower(raw)
+	}
+
+	switch strings.ToLower(get(EnvPaused)) {
+	case "", "false":
+	case "true":
+		cfg.Paused = true
+	default:
+		fail("%s invalide : true ou false attendu", EnvPaused)
 	}
 
 	if len(errs) > 0 {

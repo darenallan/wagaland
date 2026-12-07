@@ -7,6 +7,7 @@
   import { fr } from '#lib/i18n/fr.ts';
   import { session } from '#lib/stores/session.svelte.ts';
   import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
 
   type View =
     { state: 'loading' } | { state: 'ready'; games: Game[] } | { state: 'error'; message: string };
@@ -49,9 +50,12 @@
 <main class="home">
   <header class="top">
     <h1 class="greeting">{fr.home.greeting(session.user?.firstName ?? '')}</h1>
-    <button type="button" class="vb-btn vb-btn--ghost" disabled={busy} onclick={logout}>
-      {busy ? fr.home.loggingOut : fr.home.logout}
-    </button>
+    <nav class="actions" aria-label={fr.home.accountNav}>
+      <a class="vb-btn vb-btn--ghost" href={resolve('/portefeuille')}>{fr.home.wallet}</a>
+      <button type="button" class="vb-btn vb-btn--ghost" disabled={busy} onclick={logout}>
+        {busy ? fr.home.loggingOut : fr.home.logout}
+      </button>
+    </nav>
   </header>
 
   <section aria-labelledby="catalogue-title">
@@ -95,6 +99,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    flex-wrap: wrap;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .greeting {

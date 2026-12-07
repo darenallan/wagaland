@@ -25,4 +25,9 @@ describe('redirectTarget', () => {
     expect(redirectTarget(active, '/bienvenue')).toBe('/');
     expect(redirectTarget(active, '/')).toBeNull();
   });
+  it('/portefeuille : réservé aux comptes ACTIVE (anonyme → /connexion, PENDING_PROFILE → /bienvenue)', () => {
+    expect(redirectTarget(anon, '/portefeuille')).toBe('/connexion');
+    expect(redirectTarget(pending, '/portefeuille')).toBe('/bienvenue');
+    expect(redirectTarget(active, '/portefeuille')).toBeNull();
+  });
 });

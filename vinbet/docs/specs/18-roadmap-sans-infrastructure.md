@@ -26,7 +26,7 @@ Tout tourne **en local**, sans aucun compte (doc 14 § 1 et § 10) :
 | **L1** Inscription OTP | ✅ Tout : écrans, API, sessions, délais progressifs, E2E (fait le 6/12/2026) | Vrais SMS, vraies clés Turnstile |
 | **L2** Catalogue des 5 jeux | ✅ Tout (fait le 6/12/2026) | — |
 | **L3** Grand livre et portefeuille | ✅ Tout, y compris les tests de concurrence et d'invariants | — |
-| **L4** Dépôts SasPay | 🟡 Tout le code, testé contre le faux SasPay | Critère « scénarios sandbox » (clés sandbox, I-10) |
+| **L4** Dépôts SasPay | ✅ Tout le code, testé contre le faux SasPay (API, front, E2E) — fait le 7/12/2026 | Critère « scénarios sandbox » : **non validé en sandbox** tant que les clés sandbox (I-10) manquent |
 | **L5** Retraits + relais Go | 🟡 Relais Go complet, tests, unité systemd, écrans | VPS, IP déclarée chez SasPay, test sandbox, scan de ports |
 | **L6** Socle de jeux + Envol | ✅ Tout, y compris la simulation de 1 M de manches | — |
 | **L7** Les 4 autres jeux | ✅ Tout | — |
@@ -60,9 +60,9 @@ Légende : ✅ entièrement faisable · 🟡 faisable en local, validation réel
 
 ## 5. Prochaine étape
 
-L0 à L3 sont terminés. Le porteur du projet a choisi de poursuivre avec **L4** (7/12/2026) et fourni ses montants.
+L0 à L4 sont terminés en local + CI (L4 non validé en sandbox). Le porteur du projet a fourni ses montants le 7/12/2026.
 
-- **L4 — docs validés le 7/12/2026, implémentation en cours** (7/12/2026) : `docs/specs/08-paiements-saspay.md` (partie dépôt), copie de la doc SasPay dans `docs/vendor/saspay/` (récupérée de `docs.saspay.me`, le 7/12/2026), compléments 04 § 2 quater (`deposits`, `webhook_events`), 05 § 3 quater, 11 § 2 quater (Caisse → Dépôt), 13 § V4 ter, 14 (crons, secrets, I-14). **Valeurs reçues :** dépôt minimum **2 000 XOF**, maximum **1 000 000 XOF**. **Décisions du doc 08 § 14 : D-1 à D-4, D-6 à D-8 et D-10 validées le 7/12/2026 (D-1 : le joueur saisit le numéro à débiter ; D-2 : pas d'estimation de frais ; domaine `vinvest.win`) ; D-5 et D-9 validées à leur tour (7/12/2026)** : le code de L4 peut démarrer.
+- **L4 — terminé le 7/12/2026 en local + CI, scénarios sandbox non validés (I-10)** : `docs/specs/08-paiements-saspay.md` (partie dépôt), copie de la doc SasPay dans `docs/vendor/saspay/` (récupérée de `docs.saspay.me`, le 7/12/2026), compléments 04 § 2 quater (`deposits`, `webhook_events`), 05 § 3 quater, 11 § 2 quater (Caisse → Dépôt), 13 § V4 ter, 14 (crons, secrets, I-14). **Valeurs reçues :** dépôt minimum **2 000 XOF**, maximum **1 000 000 XOF**. **Décisions du doc 08 § 14 : D-1 à D-4, D-6 à D-8 et D-10 validées le 7/12/2026 (D-1 : le joueur saisit le numéro à débiter ; D-2 : pas d'estimation de frais ; domaine `vinvest.win`) ; D-5 et D-9 validées à leur tour (7/12/2026)** : le code de L4 a été écrit. **Réalisé :** migration `deposits` + `webhook_events`, adaptateur `providers/saspay`, `tools/fake-saspay` (port 8788), module `deposits` (options, création, `settleDeposit`, rafraîchissement, webhook + file + consommateur, crons de réconciliation, d'expiration et de rapprochement), écrans `/caisse/depot` et `/caisse/depot/[id]`, lien « Déposer » du portefeuille, tests d'API, tests unitaires du front et E2E (`depot.spec.ts` : BF Moov/Orange, CI Wave, SN Wizall, NE Airtel). **Reste :** rejouer les scénarios `…0/1/2/9` en sandbox (clés I-10) ; domaine de staging à confirmer (`vinbet.vinvest.win` est celui de la production).
 - **L6** : docs 09 (socle des jeux) et 10 (fiche d'Envol complète), compléments 04 (`game_rounds`, `bets`) et 05. **Valeurs déjà reçues (7/12/2026), à reprendre dans ces docs :** mise minimum **250 XOF**, mise maximum **500 000 XOF**, RTP d'Envol **97 %** (le message disait « L7 » : Envol relève de L6, à confirmer). **Reste à décider :** le gain maximum par pari, et si les bornes de mise valent pour les 5 jeux.
 
 ## 6. Suivi
@@ -75,7 +75,7 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | L1 | **terminé le 6/12/2026 — en local + CI** (reste : vrais SMS I-08, vraies clés Turnstile I-09, déploiement staging) |
 | L2 | **terminé le 6/12/2026 — en local + CI** (docs 04, 05, 10, 11 validés le 6/12/2026) |
 | L3 | **terminé le 7/12/2026 — en local + CI** (docs 07, 04 § 2 ter, 05 § 3 ter, 11 § 2 ter validés le 6/12/2026 ; reste : `REVOKE` du rôle applicatif à la création de l'infrastructure, I-06) |
-| L4 | à faire |
+| L4 | **terminé le 7/12/2026 — en local + CI**, contre le faux SasPay ; **scénarios sandbox non validés** (clés I-10) ; reste aussi le domaine de staging (I-14 : `vinvest.win` fourni, sous-domaine staging à confirmer) |
 | L5 | à faire |
 | L6 | à faire |
 | L7 | à faire |

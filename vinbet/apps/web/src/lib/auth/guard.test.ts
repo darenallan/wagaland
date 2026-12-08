@@ -30,4 +30,13 @@ describe('redirectTarget', () => {
     expect(redirectTarget(pending, '/portefeuille')).toBe('/bienvenue');
     expect(redirectTarget(active, '/portefeuille')).toBeNull();
   });
+
+  it('/verifier est publique : jamais de redirection, quelle que soit la session', () => {
+    expect(redirectTarget({ status: 'anonymous' }, '/verifier')).toBeNull();
+    expect(
+      redirectTarget({ status: 'authenticated', profile: 'PENDING_PROFILE' }, '/verifier'),
+    ).toBeNull();
+    expect(redirectTarget({ status: 'authenticated', profile: 'ACTIVE' }, '/verifier/')).toBeNull();
+    expect(redirectTarget({ status: 'anonymous' }, '/verifier-pas')).toBe('/connexion');
+  });
 });

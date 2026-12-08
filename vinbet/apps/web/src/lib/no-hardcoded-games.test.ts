@@ -18,7 +18,10 @@ describe('noms de jeux', () => {
   it('ne figurent dans aucun fichier source du front', () => {
     const hits = files(SRC).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
-      return FORBIDDEN.filter((name) => text.includes(name)).map((name) => `${file}: ${name}`);
+      // Mot entier : « Envolé » (le verbe, texte d'interface) n'est pas le nom du jeu « Envol ».
+      return FORBIDDEN.filter((name) =>
+        new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, 'u').test(text),
+      ).map((name) => `${file}: ${name}`);
     });
     expect(hits).toEqual([]);
   });

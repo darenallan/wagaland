@@ -38,7 +38,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Le Worker (wrangler dev) écoute sur 8787 ; l'origine du navigateur reste localhost:5173.
-    proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } },
+    // `ws` : la WebSocket des jeux (L6) passe aussi par le proxy.
+    proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false, ws: true } },
   },
   test: {
     include: ['src/**/*.test.ts'],

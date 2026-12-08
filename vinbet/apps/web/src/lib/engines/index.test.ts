@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { resolveEngine, type EngineLoader } from './index.ts';
 
 describe('resolveEngine', () => {
-  it('renvoie null pour tout engine_type en L2 (aucun moteur n’existe)', () => {
-    for (const type of ['crash', 'dice', 'wheel', 'coinflip', 'mines', 'bingo']) {
+  it('L6 : seul `crash` a un moteur ; tout autre engine_type reste sans moteur (« Bientôt disponible »)', () => {
+    expect(typeof resolveEngine('crash')).toBe('function');
+    for (const type of ['dice', 'wheel', 'coinflip', 'mines', 'bingo']) {
       expect(resolveEngine(type)).toBeNull();
     }
   });

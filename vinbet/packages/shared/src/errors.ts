@@ -83,6 +83,13 @@ export const ERROR_DEFINITIONS = {
     status: 503,
     message: 'Les retraits sont momentanément suspendus. Réessayez plus tard.',
   },
+  // Jeux (L6) — doc 05 § 4
+  bet_out_of_range: { status: 422, message: 'La mise est en dehors des limites autorisées.' },
+  round_closed: { status: 409, message: 'Les mises sont fermées pour cette manche.' },
+  already_bet: { status: 409, message: 'Vous avez déjà parié sur cette manche.' },
+  too_late: { status: 409, message: "Trop tard : la fusée s'est envolée." },
+  game_unavailable: { status: 409, message: 'Ce jeu est momentanément indisponible.' },
+  round_not_found: { status: 404, message: 'Manche introuvable.' },
   webhook_signature_invalid: { status: 401, message: 'Requête non authentifiée.' },
   payload_too_large: { status: 413, message: 'Requête trop volumineuse.' },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },

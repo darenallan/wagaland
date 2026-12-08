@@ -7,13 +7,15 @@
     ".": "./src/index.ts",
     "./countries": "./src/countries.ts",
     "./errors": "./src/errors.ts",
+    "./games/crash": "./src/games/index.ts",
     "./games": "./src/games.ts",
     "./ledger": "./src/ledger.ts",
     "./limits": "./src/limits.ts",
     "./money": "./src/money.ts",
     "./phone": "./src/phone.ts",
     "./schemas": "./src/schemas/index.ts",
-    "./test-vectors/payout-order.json": "./test-vectors/payout-order.json"
+    "./test-vectors/payout-order.json": "./test-vectors/payout-order.json",
+    "./test-vectors/games.json": "./test-vectors/games.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

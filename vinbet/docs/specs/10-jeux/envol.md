@@ -1,6 +1,6 @@
 # Fiche jeu — Envol (fiche complète, L6)
 
-> **Statut :** 🟡 **fiche complète soumise le 8/12/2026 — en attente de validation** (décisions E-1 à E-10, § 13) · fiche courte validée le 6/12/2026 · **Lot :** L6 · **Prérequis :** docs 09 (socle : RNG, plafonds, cycle de vie d'un pari), 04 § 2 sexies, 05 § 3 sexies, 07, 11 § 2 sexies, 13 § V4 quinquies, 14.
+> **Statut :** ✅ **fiche complète validée par le porteur du projet le 8/12/2026** (décisions E-1 à E-10 du § 13, sans modification) · fiche courte validée le 6/12/2026 · **Lot :** L6 · **Prérequis :** docs 09 (socle : RNG, plafonds, cycle de vie d'un pari), 04 § 2 sexies, 05 § 3 sexies, 07, 11 § 2 sexies, 13 § V4 quinquies, 14.
 
 | | |
 |---|---|
@@ -136,16 +136,16 @@ Chat, liste nominative des joueurs, double pari, plusieurs salles, graine client
 
 | N° | Proposition | Statut |
 |---|---|---|
-| E-1 | Phases : **10 s** de mises, vol de **1 à ~99 s**, **5 s** d'affichage du résultat. | à valider |
-| E-2 | Courbe `m(t) = e^(0,07·t)` : ×2 à ~10 s, ×10 à ~33 s, ×100 à ~66 s. | à valider |
-| E-3 | **Plafond ×1 000** par manche, paris encore en vol encaissés au plafond (RTP intact). | à valider |
-| E-4 | Encaissement automatique à partir de **×1,01** (jusqu'au plafond). | à valider |
-| E-5 | En cas de déconnexion, **le pari reste en jeu** (pas d'encaissement automatique implicite) ; avertissement affiché à la mise. | à valider |
-| E-6 | **Une seule salle** (`envol:main`) ; d'autres salles = évolution. | à valider |
-| E-7 | Un encaissement manuel est payé au **multiplicateur du serveur à la réception** (pas celui affiché par le client). | à valider |
-| E-8 | **Historique public de 20 manches** et vérification publique de chaque manche terminée. | à valider |
-| E-9 | **Aucun joueur nommé** : seuls le nombre de paris et la mise totale sont diffusés. | à valider |
-| E-10 | Envol passe en `live` **seulement sur votre accord**, après la recette de L6 (simple `UPDATE games`). | à valider |
+| E-1 | Phases : **10 s** de mises, vol de **1 à ~99 s**, **5 s** d'affichage du résultat. | ✅ validée le 8/12/2026 |
+| E-2 | Courbe `m(t) = e^(0,07·t)` : ×2 à ~10 s, ×10 à ~33 s, ×100 à ~66 s. | ✅ validée le 8/12/2026 |
+| E-3 | **Plafond ×1 000** par manche, paris encore en vol encaissés au plafond (RTP intact). | ✅ validée le 8/12/2026 |
+| E-4 | Encaissement automatique à partir de **×1,01** (jusqu'au plafond). | ✅ validée le 8/12/2026 |
+| E-5 | En cas de déconnexion, **le pari reste en jeu** (pas d'encaissement automatique implicite) ; avertissement affiché à la mise. | ✅ validée le 8/12/2026 |
+| E-6 | **Une seule salle** (`envol:main`) ; d'autres salles = évolution. | ✅ validée le 8/12/2026 |
+| E-7 | Un encaissement manuel est payé au **multiplicateur du serveur à la réception** (pas celui affiché par le client). | ✅ validée le 8/12/2026 |
+| E-8 | **Historique public de 20 manches** et vérification publique de chaque manche terminée. | ✅ validée le 8/12/2026 |
+| E-9 | **Aucun joueur nommé** : seuls le nombre de paris et la mise totale sont diffusés. | ✅ validée le 8/12/2026 |
+| E-10 | Envol passe en `live` **seulement sur votre accord**, après la recette de L6 (simple `UPDATE games`). | ✅ validée le 8/12/2026 |
 
 ## 14. Interdits
 

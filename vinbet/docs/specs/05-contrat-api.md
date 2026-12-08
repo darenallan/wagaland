@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *soumis le 8/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *validé le 8/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -250,7 +250,7 @@ En-tête **obligatoire** `Idempotency-Key` (UUID). Corps : `{ "amount": 5000, "n
 ### `POST /api/withdrawals/:id/cancel`
 Corps vide. Seulement `HELD` : libère l'argent, `200 Withdrawal` (`CANCELLED`). Autre état → `409 withdrawal_not_cancellable`. Rejeu sur un retrait déjà annulé → `200` (idempotent).
 
-## 3 sexies. Jeux : Envol (L6) — soumis à validation
+## 3 sexies. Jeux : Envol (L6) — validé
 
 Règles : **doc 09** (socle) et **10/envol**. Aucune route n'accepte un identifiant de joueur, un résultat, un multiplicateur ni un horodatage du client.
 

@@ -134,7 +134,7 @@ Chargé par `GET /api/withdrawals/:id` ; 404 → « Retrait introuvable ». Selo
 - Annulation : un clic ouvre une confirmation (« Oui, j'annule » / « Non, je le garde ») ; un `withdrawal_not_cancellable` relit l'état réel.
 - Aucun bénéficiaire n'est envoyé ni saisi ; le code de confirmation est vidé dès l'envoi (succès ou échec), et un défi `otp_locked`/`otp_expired` ramène à l'étape 1.
 
-## 2 sexies. Écrans du lot L6 — Envol et « Vérifier une partie » (soumis à validation)
+## 2 sexies. Écrans du lot L6 — Envol et « Vérifier une partie » (validé)
 
 Surface **sombre** du catalogue (jeu), mobile d'abord. Règles : doc 09, 10/envol. Aucun texte, nom de jeu ni valeur de règle en dur : limites, RTP, plafonds et durées viennent du message `hello` (WebSocket) et de `games` ; textes dans `fr.ts`.
 

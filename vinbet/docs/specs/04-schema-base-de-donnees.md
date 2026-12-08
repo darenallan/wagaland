@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — soumis le 8/12/2026, en attente de validation)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — validé le 8/12/2026)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -555,7 +555,7 @@ Notes :
 - Les contraintes `…_complete` assurent qu'un retrait `PAID` a son règlement, et qu'un retrait `FAILED`/`REJECTED`/`CANCELLED` a sa libération : un état final **sans écriture** est impossible.
 - Les `REVOKE` du rôle applicatif (aucun `DELETE`) rejoignent ceux du grand livre à la création de l'infrastructure (I-06).
 
-## 2 sexies. Migration `…_games_envol.sql` (L6) — soumise à validation
+## 2 sexies. Migration `…_games_envol.sql` (L6) — validée
 
 Manches et paris des jeux. Règles métier : **doc 09** (socle) et **10/envol**. Lien avec le grand livre : `ledger_entries.ref_type = 'bet'`, `ref_id = bets.id` (doc 07 § 3). L'`id` d'un pari est obtenu par `SELECT gen_random_uuid()` **dans la transaction de placement**, avant d'écrire la mise (`bet:<id>:stake`).
 

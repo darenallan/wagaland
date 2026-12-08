@@ -132,7 +132,7 @@ Tâches planifiées :
 | `0 3 * * *` | Rapprochement quotidien avec `GET /transactions/` de SasPay + vérification des invariants du grand livre, rapport en cas d'écart | L4 |
 
 
-> **L6 (soumis le 8/12/2026) :** le binding `CRASH_ROOM` et la migration Durable Object `v1` ci-dessus sont **créés en L6** (classe `CrashRoom`, SQLite). Ajouts : limiteur `GAME_LIMITER` (namespace `1007`, 30 ouvertures de WebSocket / 60 s par IP) ; cron `*/5` : rattrapage des paris et manches d'Envol (doc 09 § 8) ; CSP `connect-src` + origine WebSocket ; en `wrangler dev`, les Durable Objects sont émulés localement (aucune ressource Cloudflare requise). Aucun nouveau secret.
+> **L6 (validé le 8/12/2026) :** le binding `CRASH_ROOM` et la migration Durable Object `v1` ci-dessus sont **créés en L6** (classe `CrashRoom`, SQLite). Ajouts : limiteur `GAME_LIMITER` (namespace `1007`, 30 ouvertures de WebSocket / 60 s par IP) ; cron `*/5` : rattrapage des paris et manches d'Envol (doc 09 § 8) ; CSP `connect-src` + origine WebSocket ; en `wrangler dev`, les Durable Objects sont émulés localement (aucune ressource Cloudflare requise). Aucun nouveau secret.
 
 ## 4. Variables et secrets
 

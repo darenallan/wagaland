@@ -96,7 +96,7 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 `SameSite=Lax` **et** contrôle d'`Origin` strict (égalité avec `APP_ORIGIN`, jamais un préfixe) sur `POST/PUT/PATCH/DELETE`. Exemptions : uniquement `/api/webhooks/saspay` (L4, signature HMAC). Aucun CORS : l'API n'est consommée que depuis la même origine ; aucune réponse n'envoie `Access-Control-Allow-*`.
 
 ## 4. Validation des entrées
-### V4 quinquies — Jeux et Envol (L6, soumis le 8/12/2026)
+### V4 quinquies — Jeux et Envol (L6, validé le 8/12/2026)
 - [ ] (L6) Résultat, multiplicateur et instant d'encaissement décidés **par le serveur** ; aucun horodatage, multiplicateur ni solde venant du client n'est utilisé.
 - [ ] (L6) Graine d'une manche : jamais en base, dans un message, une réponse, un log ou le front **avant** `ENDED` ; engagement (SHA-256) publié avant la première mise ; vecteurs partagés TypeScript ↔ navigateur.
 - [ ] (L6) WebSocket : `Origin` strictement égale à `APP_ORIGIN` **avant** la mise à niveau (CSWSH), session `ACTIVE` vérifiée à l'ouverture **et** dans chaque transaction de placement, en-têtes d'identité internes (ceux du client supprimés), quota `GAME_LIMITER`, ≤ 1 Kio et ≤ 5 messages/s par socket, schémas Valibot stricts, aucun jeton dans l'URL ; CSP `connect-src` étendue à l'origine `wss:` de l'application.

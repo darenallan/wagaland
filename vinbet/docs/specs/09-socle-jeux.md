@@ -1,6 +1,6 @@
 # 09 — Socle des jeux
 
-> **Statut :** 🟡 **soumis au porteur du projet le 8/12/2026 — en attente de validation** (décisions G-1 à G-10, § 12) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
+> **Statut :** ✅ **validé par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 du § 12, sans modification) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
 > **Principe :** le serveur est la seule autorité. Un résultat dérive d'une **graine serveur engagée avant les mises** (son hash est publié d'avance, la graine est révélée après) : n'importe qui peut recalculer la manche. L'argent ne bouge que par `postEntry()` (doc 07), dans la **même transaction** que le changement d'état du pari.
 > **Portée :** ce doc fixe ce qui est **commun aux 5 jeux** (RNG, plafonds, cycle de vie d'un pari, règlement, vérification, tests). Les règles propres à chaque jeu sont dans `10-jeux/<slug>.md` (Envol : complète ; les 4 autres : avant L7).
 
@@ -125,16 +125,16 @@ Règles :
 
 | N° | Proposition | Statut |
 |---|---|---|
-| G-1 | **Mise 250 à 500 000 XOF pour les 5 jeux** (valeurs fournies le 7/12/2026), en configuration par jeu (`games.config`) : une fiche de L7 peut les resserrer. | à valider |
-| G-2 | **Paiement maximal par pari : 5 000 000 XOF** (= 10 × la mise maximale), plafonné **sans changer le RTP** (encaissement automatique au multiplicateur qui atteint le plafond). Valeur à confirmer par le porteur du projet. | à valider |
-| G-3 | **Engagement par manche** (hash publié avant les mises, graine révélée après), sans graine client en manche collective ; la **chaîne de hachage** publiée est une évolution possible, pas un prérequis. | à valider |
-| G-4 | RTP en **configuration** (`rtpBp`), 97 % pour Envol (valeur fournie). | à valider |
-| G-5 | Résultats et paiements en **entiers** (`m100`, `BigInt`) ; aucun flottant ne décide d'un résultat ni d'un paiement. | à valider |
-| G-6 | **Un seul pari par joueur et par manche** (pas de double pari en MVP). | à valider |
-| G-7 | **Pas de plafond d'exposition par manche** au MVP : surveillance (`round.exposure`, `bet.large_win`) seulement. | à valider |
-| G-8 | Un encaissement n'est **confirmé au joueur qu'après son écriture en base** ; la décision tranche à l'instant de réception serveur (jamais d'horodatage client). | à valider |
-| G-9 | Règlement rattrapé par cron de façon **déterministe** (§ 8) ; manche bloquée > 10 min → annulée et remboursée. | à valider |
-| G-10 | Page publique « Vérifier une partie » (`/verifier`) calculée **dans le navigateur** avec le code partagé. | à valider |
+| G-1 | **Mise 250 à 500 000 XOF pour les 5 jeux** (valeurs fournies le 7/12/2026), en configuration par jeu (`games.config`) : une fiche de L7 peut les resserrer. | ✅ validée le 8/12/2026 |
+| G-2 | **Paiement maximal par pari : 5 000 000 XOF** (= 10 × la mise maximale), plafonné **sans changer le RTP** (encaissement automatique au multiplicateur qui atteint le plafond). Valeur à confirmer par le porteur du projet. | ✅ validée le 8/12/2026 |
+| G-3 | **Engagement par manche** (hash publié avant les mises, graine révélée après), sans graine client en manche collective ; la **chaîne de hachage** publiée est une évolution possible, pas un prérequis. | ✅ validée le 8/12/2026 |
+| G-4 | RTP en **configuration** (`rtpBp`), 97 % pour Envol (valeur fournie). | ✅ validée le 8/12/2026 |
+| G-5 | Résultats et paiements en **entiers** (`m100`, `BigInt`) ; aucun flottant ne décide d'un résultat ni d'un paiement. | ✅ validée le 8/12/2026 |
+| G-6 | **Un seul pari par joueur et par manche** (pas de double pari en MVP). | ✅ validée le 8/12/2026 |
+| G-7 | **Pas de plafond d'exposition par manche** au MVP : surveillance (`round.exposure`, `bet.large_win`) seulement. | ✅ validée le 8/12/2026 |
+| G-8 | Un encaissement n'est **confirmé au joueur qu'après son écriture en base** ; la décision tranche à l'instant de réception serveur (jamais d'horodatage client). | ✅ validée le 8/12/2026 |
+| G-9 | Règlement rattrapé par cron de façon **déterministe** (§ 8) ; manche bloquée > 10 min → annulée et remboursée. | ✅ validée le 8/12/2026 |
+| G-10 | Page publique « Vérifier une partie » (`/verifier`) calculée **dans le navigateur** avec le code partagé. | ✅ validée le 8/12/2026 |
 
 ## 13. Interdits
 

@@ -96,6 +96,16 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 `SameSite=Lax` **et** contrôle d'`Origin` strict (égalité avec `APP_ORIGIN`, jamais un préfixe) sur `POST/PUT/PATCH/DELETE`. Exemptions : uniquement `/api/webhooks/saspay` (L4, signature HMAC). Aucun CORS : l'API n'est consommée que depuis la même origine ; aucune réponse n'envoie `Access-Control-Allow-*`.
 
 ## 4. Validation des entrées
+### V4 quinquies — Jeux et Envol (L6, soumis le 8/12/2026)
+- [ ] (L6) Résultat, multiplicateur et instant d'encaissement décidés **par le serveur** ; aucun horodatage, multiplicateur ni solde venant du client n'est utilisé.
+- [ ] (L6) Graine d'une manche : jamais en base, dans un message, une réponse, un log ou le front **avant** `ENDED` ; engagement (SHA-256) publié avant la première mise ; vecteurs partagés TypeScript ↔ navigateur.
+- [ ] (L6) WebSocket : `Origin` strictement égale à `APP_ORIGIN` **avant** la mise à niveau (CSWSH), session `ACTIVE` vérifiée à l'ouverture **et** dans chaque transaction de placement, en-têtes d'identité internes (ceux du client supprimés), quota `GAME_LIMITER`, ≤ 1 Kio et ≤ 5 messages/s par socket, schémas Valibot stricts, aucun jeton dans l'URL ; CSP `connect-src` étendue à l'origine `wss:` de l'application.
+- [ ] (L6) Placement atomique : session, solde, phase de mises (`FOR SHARE` sur la manche) et mise (`bet_stake`) dans **une** transaction ; un pari par joueur et par manche (index unique) ; `clientRef` idempotente.
+- [ ] (L6) Règlement par `settleBet` seul (garde `WHERE status = 'PLACED'`), `postEntry` seul, aucun appel réseau en transaction ; invariant I6b vert ; rattrapage déterministe par cron.
+- [ ] (L6) Aucune confirmation d'encaissement avant l'écriture en base ; aucun solde dans les messages temps réel (DF-32).
+- [ ] (L6) Journalisation : `round.exposure`, `bet.large_win` (≥ 1 000 000 XOF), `round.stalled`, `bet.settle_failed` ; jamais de graine, de jeton ni de numéro en clair.
+- [ ] (L6) Configuration (`games.config`) validée par schéma ; une valeur invalide arrête le jeu, jamais une valeur par défaut silencieuse ; plafonds de mise et de paiement appliqués côté serveur.
+
 Ordre invariant : taille du corps → JSON → schéma Valibot strict → règles métier (`phone.ts`, doc 03) → quotas → effet. Toute valeur rejetée renvoie `validation_failed` avec la **liste des champs**, jamais la valeur reçue. Les identifiants d'URL sont des UUID validés avant toute requête SQL.
 
 ## 5. Quotas par route

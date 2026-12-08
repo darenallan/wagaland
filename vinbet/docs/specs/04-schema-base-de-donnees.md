@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. Les tables des autres lots (`game_rounds`/`bets` L6) **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — soumis le 8/12/2026, en attente de validation)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -555,6 +555,84 @@ Notes :
 - Les contraintes `…_complete` assurent qu'un retrait `PAID` a son règlement, et qu'un retrait `FAILED`/`REJECTED`/`CANCELLED` a sa libération : un état final **sans écriture** est impossible.
 - Les `REVOKE` du rôle applicatif (aucun `DELETE`) rejoignent ceux du grand livre à la création de l'infrastructure (I-06).
 
+## 2 sexies. Migration `…_games_envol.sql` (L6) — soumise à validation
+
+Manches et paris des jeux. Règles métier : **doc 09** (socle) et **10/envol**. Lien avec le grand livre : `ledger_entries.ref_type = 'bet'`, `ref_id = bets.id` (doc 07 § 3). L'`id` d'un pari est obtenu par `SELECT gen_random_uuid()` **dans la transaction de placement**, avant d'écrire la mise (`bet:<id>:stake`).
+
+```sql
+-- migrate:up
+-- Configuration des jeux (doc 09 § 3) : validée par un schéma Valibot par engine_type à chaque lecture.
+ALTER TABLE games ADD COLUMN config jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD CONSTRAINT games_config_object CHECK (jsonb_typeof(config) = 'object');
+UPDATE games SET config = '{"minBet":250,"maxBet":500000,"maxPayout":5000000,"rtpBp":9700,"capM100":100000,
+  "bettingMs":10000,"endedMs":5000,"rateMicro":70,"minAutoCashoutM100":101}'::jsonb WHERE slug = 'envol';
+
+CREATE TABLE game_rounds (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  game_id          uuid NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  nonce            bigint NOT NULL,                       -- n° de manche, séquence par jeu (≥ 1)
+  status           text NOT NULL DEFAULT 'BETTING',       -- BETTING | RUNNING | ENDED | CANCELLED
+  commitment       text NOT NULL,                         -- hex(SHA-256(graine)), publié à l'ouverture
+  config           jsonb NOT NULL,                        -- instantané de games.config pour cette manche
+  server_seed      text,                                  -- NULL jusqu'à ENDED (hex, 64 car.) ; jamais avant
+  result_m100      integer,                               -- NULL jusqu'à ENDED
+  betting_ends_at  timestamptz NOT NULL,
+  started_at       timestamptz,
+  ended_at         timestamptz,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT game_rounds_nonce_key UNIQUE (game_id, nonce),
+  CONSTRAINT game_rounds_nonce_pos CHECK (nonce >= 1),
+  CONSTRAINT game_rounds_status_valid CHECK (status IN ('BETTING','RUNNING','ENDED','CANCELLED')),
+  CONSTRAINT game_rounds_commitment_fmt CHECK (commitment ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT game_rounds_seed_fmt CHECK (server_seed IS NULL OR server_seed ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT game_rounds_result_range CHECK (result_m100 IS NULL OR result_m100 >= 100),
+  CONSTRAINT game_rounds_started CHECK ((status IN ('RUNNING','ENDED')) = (started_at IS NOT NULL) OR status = 'CANCELLED'),
+  CONSTRAINT game_rounds_ended_complete CHECK (
+    (status = 'ENDED') = (server_seed IS NOT NULL AND result_m100 IS NOT NULL AND ended_at IS NOT NULL)
+    OR status = 'CANCELLED')
+);
+CREATE INDEX game_rounds_open_idx ON game_rounds (game_id, status) WHERE status IN ('BETTING','RUNNING');
+CREATE INDEX game_rounds_ended_idx ON game_rounds (game_id, nonce DESC) WHERE status = 'ENDED';
+
+CREATE TABLE bets (
+  id                 uuid PRIMARY KEY,                    -- fourni par l'application (gen_random_uuid() de la transaction)
+  user_id            uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  game_id            uuid NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  round_id           uuid REFERENCES game_rounds(id) ON DELETE RESTRICT,   -- NULL : jeu instantané (L7)
+  client_ref         uuid NOT NULL,                       -- idempotence du placement (UUID du client)
+  stake              bigint NOT NULL,
+  status             text NOT NULL DEFAULT 'PLACED',      -- PLACED | WON | LOST | REFUNDED
+  auto_cashout_m100  integer,
+  cashed_m100        integer,
+  payout             bigint,
+  stake_entry_id     uuid REFERENCES ledger_entries(id),
+  final_entry_id     uuid REFERENCES ledger_entries(id),  -- gain ou remboursement
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  settled_at         timestamptz,
+  CONSTRAINT bets_client_ref_key UNIQUE (user_id, client_ref),
+  CONSTRAINT bets_stake_pos CHECK (stake > 0),
+  CONSTRAINT bets_status_valid CHECK (status IN ('PLACED','WON','LOST','REFUNDED')),
+  CONSTRAINT bets_auto_range CHECK (auto_cashout_m100 IS NULL OR auto_cashout_m100 >= 101),
+  CONSTRAINT bets_won_complete CHECK ((status = 'WON') = (payout IS NOT NULL AND cashed_m100 IS NOT NULL AND final_entry_id IS NOT NULL AND payout > 0)),
+  CONSTRAINT bets_refunded_complete CHECK (status <> 'REFUNDED' OR (final_entry_id IS NOT NULL AND payout IS NULL)),
+  CONSTRAINT bets_settled CHECK ((status = 'PLACED') = (settled_at IS NULL))
+);
+CREATE UNIQUE INDEX bets_one_per_round ON bets (round_id, user_id) WHERE round_id IS NOT NULL;   -- G-6
+CREATE INDEX bets_round_idx ON bets (round_id) WHERE status = 'PLACED';
+CREATE INDEX bets_user_idx ON bets (user_id, created_at DESC);
+-- + triggers game_rounds_guard / bets_guard : transitions autorisées seulement (BETTING→RUNNING→ENDED,
+--   BETTING|RUNNING→CANCELLED ; PLACED→WON|LOST|REFUNDED), colonnes immuables (stake, user_id, round_id, commitment,
+--   config, nonce), graine et résultat posés une seule fois à ENDED, ni DELETE ni TRUNCATE (même modèle que withdrawals_guard).
+
+-- migrate:down
+DROP TABLE bets; DROP TABLE game_rounds; ALTER TABLE games DROP COLUMN config;
+```
+
+Notes :
+- La **graine** n'est jamais écrite en base avant `ENDED` (elle vit dans le stockage du Durable Object) : un export ou une sauvegarde de la base ne révèle aucune manche en cours.
+- `bets.round_id IS NULL` (jeux instantanés) : colonnes de graine client et de `nonce` joueur ajoutées par la migration de L7 (« compléments 04 »).
+- Une migration mergée ne se modifie pas (DF-15) : cette section est le brouillon soumis ; la migration sera écrite à l'identique après validation.
+
 ## 3. Règles d'usage (applicatives)
 
 - **Création d'un compte** (doc 06 § 3) : `INSERT INTO users … ON CONFLICT (phone_e164) DO NOTHING`, puis `SELECT`. `users` et `auth_identities` sont créés dans la **même transaction** que la session et l'audit.
@@ -600,6 +678,11 @@ Notes :
 26. *(L4)* **Étant donné** deux dépôts du même joueur avec la même `client_key`, ou deux dépôts avec le même `saspay_payment_id`, **alors** le second est refusé ; la même `client_key` pour deux joueurs est acceptée.
 27. *(L4)* **Étant donné** un `network` en majuscules ou mal formé, un montant ≤ 0 ou > 10⁹, un `payer_phone` non E.164, un `method='softpay'` sans réseau ou un `method='checkout'` avec réseau, **alors** refusé.
 28. *(L4)* **Étant donné** deux `INSERT` de `webhook_events` avec la même `dedupe_key`, **alors** le second est refusé ; un `event` hors `transaction.*` ou un `outcome` inconnu est refusé.
+
+29. *(L6)* **Étant donné** `up`, `rollback`, `up`, **alors** `bets` et `game_rounds` sont recréées vides et `games.config` d'Envol vaut la configuration du doc 10/envol § 10.
+30. *(L6)* **Étant donné** un `UPDATE` de `stake`, `user_id`, `round_id`, `commitment`, `nonce`, un `DELETE` ou un `TRUNCATE`, **alors** exception ; une manche `ENDED` ou `CANCELLED` et un pari `WON`/`LOST`/`REFUNDED` ne changent plus.
+31. *(L6)* **Étant donné** les transitions du doc 09 § 5, **alors** seules celles-ci sont acceptées ; une manche `ENDED` sans graine ou sans résultat, un pari `WON` sans paiement ni écriture, ou une graine mal formée sont refusés.
+32. *(L6)* **Étant donné** deux paris d'un même joueur dans la même manche, ou la même `client_ref` pour un même joueur, **alors** le second est refusé ; une même `client_ref` pour deux joueurs est acceptée.
 
 ## 5. Interdits
 

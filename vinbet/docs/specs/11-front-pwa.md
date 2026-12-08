@@ -16,6 +16,8 @@
 | `/caisse/depot/[id]` | Suivi d'un dépôt (attente, résultat) ; **c'est aussi l'URL de retour** après une redirection SasPay | `ACTIVE` | L4 |
 | `/caisse/retrait` | Caisse → Retrait | `ACTIVE` | L5 |
 | `/caisse/retrait/[id]` | Suivi d'un retrait | `ACTIVE` | L5 |
+| `/jeux/envol` | Écran d'Envol (moteur `crash` de `/jeux/[slug]`) | `ACTIVE` | L6 |
+| `/verifier` | Vérifier une partie (manche terminée, calcul dans le navigateur) | public | L6 |
 
 Garde de navigation unique dans `+layout.svelte` (`lib/auth/guard.ts`, doc 06 § 1) : aucune page protégée n'est rendue tant que la session n'est pas connue. Une route inconnue affiche la page « introuvable » (`+error.svelte`) avec un lien vers `/`.
 
@@ -132,6 +134,31 @@ Chargé par `GET /api/withdrawals/:id` ; 404 → « Retrait introuvable ». Selo
 - Annulation : un clic ouvre une confirmation (« Oui, j'annule » / « Non, je le garde ») ; un `withdrawal_not_cancellable` relit l'état réel.
 - Aucun bénéficiaire n'est envoyé ni saisi ; le code de confirmation est vidé dès l'envoi (succès ou échec), et un défi `otp_locked`/`otp_expired` ramène à l'étape 1.
 
+## 2 sexies. Écrans du lot L6 — Envol et « Vérifier une partie » (soumis à validation)
+
+Surface **sombre** du catalogue (jeu), mobile d'abord. Règles : doc 09, 10/envol. Aucun texte, nom de jeu ni valeur de règle en dur : limites, RTP, plafonds et durées viennent du message `hello` (WebSocket) et de `games` ; textes dans `fr.ts`.
+
+### Moteur `crash` (chargé par `import()` quand `status = live`, doc 11 § 2 « Page jeu »)
+Composant `lib/engines/crash/Crash.svelte` : connexion WebSocket (`/api/games/<slug>/ws`), reconnexion 1, 2, 4, 8 puis 15 s, état affiché **uniquement** d'après les messages du serveur ; la courbe se dessine à partir de `startedAt` (heure serveur, décalage mesuré par `hello`/`ping`) et de `rateMicro`.
+
+| État | Affichage |
+|---|---|
+| Connexion | « Connexion à la salle… » (`role="status"`) ; échec → message + « Réessayer » |
+| Mises ouvertes | compte à rebours ; champ **Mise** (raccourcis 250 · 1 000 · 5 000 · 25 000 · dernière mise, filtrés par `limits`), **Encaissement automatique** facultatif (champ `×`), bouton « Miser {montant} » ; avertissement « Si vous quittez la page, votre pari reste en jeu » ; nombre de paris et mise totale de la manche |
+| Pari placé | « Pari accepté : {mise} », attente du départ ; mise modifiable **non** |
+| En vol | multiplicateur géant ; sans pari : « Vous ne jouez pas cette manche » ; avec pari : bouton plein écran « Encaisser ×{x} · {gain} FCFA » (Espace/Entrée au clavier), gain recalculé à l'affichage seulement |
+| Encaissé | « Encaissé à ×{m} : +{gain} FCFA » (valeur **du serveur**, `cashed_out`) puis solde **relu** par `GET /api/wallet` |
+| Envolé | « Envolé à ×{M} » ; si pari perdu : « Perdu : −{mise} FCFA » ; lien « Vérifier cette manche » → `/verifier?round=<id>` |
+| Reconnexion | bandeau « Connexion perdue, reconnexion… — votre pari reste actif » ; encaissement manuel désactivé tant que hors ligne |
+| Maintenance | « Jeu en maintenance » (la manche en cours se termine) |
+
+Historique : 20 pastilles de résultats (couleur **et** valeur, jamais la couleur seule). Accessibilité : `aria-live="polite"` pour les **changements de phase** et les résultats (jamais à chaque valeur) ; focus sur le titre de l'état ; cibles ≥ 44 px ; `prefers-reduced-motion` : nombre seul, sans animation ; contrastes vérifiés dans les deux thèmes ; aucun son. Le joueur ne voit **aucun** résultat à l'avance.
+
+### `/verifier`
+Public (sans session) : paramètre `round` facultatif (UUID validé) ; saisie ou récupération (`GET /api/games/<slug>/rounds/<id>`) de `commitment`, `serverSeed`, `nonce` ; le **navigateur** recalcule (`packages/shared`, WebCrypto) l'engagement et `M100` et affiche « Engagement conforme » / « Résultat conforme » ou la différence. Liste des 20 dernières manches avec lien. Aucun cookie requis, aucune donnée de joueur.
+
+Points d'entrée : la page du jeu (lien « Vérifier ») et le pied de la fiche du jeu.
+
 ## 3. Composants (`apps/web/src/lib/components/`)
 
 | Composant | Rôle |
@@ -213,6 +240,12 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 22. *(L4)* **Étant donné** la déconnexion ou la navigation, **alors** aucun montant, code ou identifiant de dépôt ne reste dans `localStorage`/`sessionStorage` ni dans le cache HTTP ; l'`Idempotency-Key` n'est pas persistée.
 23. *(L4)* **Étant donné** un double clic sur « Payer », **alors** une seule requête effective (même clé) et un seul dépôt.
 24. *(L4)* **Étant donné** chaque écran du lot, **alors** aucun texte, nom d'opérateur ou montant limite en dur (tout vient de `fr.ts` et de l'API), aucune erreur de console ni violation CSP, navigation au clavier complète, contrastes conformes dans les deux thèmes, cibles ≥ 44 px.
+
+25. *(L6)* **Étant donné** Envol `live` et un joueur `ACTIVE`, **quand** il mise 1 000 puis encaisse pendant le vol, **alors** « Encaissé à ×… » (multiplicateur annoncé par le serveur) et le solde relu est cohérent avec le grand livre ; un joueur qui n'encaisse pas voit « Envolé à ×… » et « Perdu ».
+26. *(L6)* **Étant donné** une coupure réseau pendant un pari, **alors** le bandeau de reconnexion s'affiche, l'encaissement manuel est désactivé, et à la reconnexion l'état du pari et de la manche est rétabli.
+27. *(L6)* **Étant donné** une mise < 250 ou > 500 000 (limites reçues du serveur), **alors** erreur sous le champ, aucune requête de mise.
+28. *(L6)* **Étant donné** une manche terminée, **alors** `/verifier?round=<id>` affiche « Engagement conforme » et « Résultat conforme » ; une graine modifiée d'un caractère → non conforme ; sans session, la page reste accessible.
+29. *(L6)* **Étant donné** `prefers-reduced-motion`, **alors** aucune animation ; **étant donné** chaque écran du lot, **alors** aucun texte ni valeur de règle en dur, aucune erreur de console, navigation au clavier complète (Espace encaisse).
 
 ## 10. Interdits
 

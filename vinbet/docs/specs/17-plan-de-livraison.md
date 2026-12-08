@@ -90,6 +90,8 @@ Critères de sortie : timeout simulé à l'appel du payout → aucun double payo
 
 ## L6 — Socle de jeux + Envol (Crash)
 
+> **Docs de L6 (8/12/2026) :** [09 — socle des jeux](09-socle-jeux.md) et [10/envol — fiche complète](10-jeux/envol.md), compléments 04 § 2 sexies, 05 § 3 sexies, 11 § 2 sexies, 13 § V4 quinquies, 14. **Soumis au porteur du projet, en attente de validation avant de coder** (décisions G-1 à G-10 et E-1 à E-10).
+
 **Objectif :** premier jeu jouable en argent réel, équitable et vérifiable.
 
 Périmètre : interface `GameEngine`, RNG vérifiable (engagement, révélation, page « Vérifier une partie »), tables `game_rounds`, `bets` ; écritures `bet_stake`/`bet_win` via `postEntry()` ; Durable Object `CrashRoom` (phases, WebSocket, encaissement manuel et automatique, reprise après coupure) ; écran de jeu ; passage d'Envol en `active`.

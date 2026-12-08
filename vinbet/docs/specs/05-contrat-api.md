@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *soumis le 8/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -17,6 +17,9 @@
 | `POST /api/auth/logout` | session (tout statut) | L1 | `no-store` | 20 req / 60 s |
 | `GET /api/games` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/games/:slug` | public | L2 | **`public, max-age=30`** + `ETag` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/games/:slug/ws` | session `ACTIVE` (WebSocket, `Origin` strict) | L6 | — | 30 ouvertures / 60 s (`GAME_LIMITER`) ; 5 messages/s par socket |
+| `GET /api/games/:slug/rounds` | public | L6 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
+| `GET /api/games/:slug/rounds/:id` | public | L6 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/wallet` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/wallet/transactions` | session `ACTIVE` | L3 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
 | `GET /api/deposit/options` | session `ACTIVE` | L4 | `no-store` | 120 req / 60 s (`READ_LIMITER`) |
@@ -247,6 +250,24 @@ En-tête **obligatoire** `Idempotency-Key` (UUID). Corps : `{ "amount": 5000, "n
 ### `POST /api/withdrawals/:id/cancel`
 Corps vide. Seulement `HELD` : libère l'argent, `200 Withdrawal` (`CANCELLED`). Autre état → `409 withdrawal_not_cancellable`. Rejeu sur un retrait déjà annulé → `200` (idempotent).
 
+## 3 sexies. Jeux : Envol (L6) — soumis à validation
+
+Règles : **doc 09** (socle) et **10/envol**. Aucune route n'accepte un identifiant de joueur, un résultat, un multiplicateur ni un horodatage du client.
+
+### `GET /api/games/:slug/ws` (WebSocket)
+Seulement pour un jeu `engine_type = crash`, `status = live`. Contrôles **avant** la mise à niveau : `Origin` = `APP_ORIGIN` (sinon `403 origin_forbidden`), session valide `ACTIVE` (`401` / `403 profile_incomplete`), jeu disponible (`409 game_unavailable`), `GAME_LIMITER` (`429 rate_limited`). Messages : doc 10/envol § 6 (schémas dans `packages/shared/src/games/crash-protocol.ts`, `v: 1`).
+
+### `GET /api/games/:slug/rounds?limit=20` · `GET /api/games/:slug/rounds/:id`
+Publiques, **manches terminées seulement** (`ENDED`) ; sinon `404 round_not_found` (identique à un id inconnu). Aucune donnée de joueur.
+```jsonc
+// Round
+{ "id": "…uuid…", "nonce": 1042, "commitment": "4773…dfef", "serverSeed": "0011…eeff",
+  "resultM100": 133, "rtpBp": 9700, "capM100": 100000, "endedAt": "…" }
+```
+`200 { items: Round[] }` (20 maximum, plus récentes d'abord) · `200 Round` · `404 round_not_found`.
+
+Nouveaux codes d'erreur (§ 4) : `bet_out_of_range` (422), `round_closed` (409), `already_bet` (409), `too_late` (409), `game_unavailable` (409), `round_not_found` (404). Les erreurs de jeu en cours de partie voyagent dans les messages WebSocket (`bet_rejected`, `cashout_rejected`, `error`), avec les mêmes codes.
+
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 
 | Code | Statut | Message (français, affichable) |
@@ -280,6 +301,12 @@ Corps vide. Seulement `HELD` : libère l'argent, `200 Withdrawal` (`CANCELLED`).
 | `withdrawal_not_found` | 404 | « Retrait introuvable. » *(L5)* |
 | `withdrawal_not_cancellable` | 409 | « Ce retrait ne peut plus être annulé. » *(L5)* |
 | `withdrawals_paused` | 503 | « Les retraits sont momentanément suspendus. Réessayez plus tard. » *(L5)* |
+| `bet_out_of_range` | 422 | « La mise doit être comprise entre {min} et {max} FCFA. » *(L6 ; `details: { min, max }`)* |
+| `round_closed` | 409 | « Les mises sont fermées pour cette manche. » *(L6)* |
+| `already_bet` | 409 | « Vous avez déjà parié sur cette manche. » *(L6)* |
+| `too_late` | 409 | « Trop tard : la fusée s'est envolée. » *(L6)* |
+| `game_unavailable` | 409 | « Ce jeu est momentanément indisponible. » *(L6)* |
+| `round_not_found` | 404 | « Manche introuvable. » *(L6)* |
 | `webhook_signature_invalid` | 401 | « Requête non authentifiée. » *(L4 ; webhook seulement)* |
 
 Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucun détail technique.
@@ -319,6 +346,7 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 29. *(L4)* **Étant donné** chaque réponse du § 3 quater, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payment_id`, ni `request_hash`, ni numéro en clair, ni clé) et porte `X-Request-Id` et `no-store`.
 30. *(L5)* **Étant donné** chaque réponse du § 3 quinquies, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payout_id`, ni `request_hash`, ni `reason`, ni `anomaly`, ni numéro en clair) et porte `X-Request-Id` et `no-store`.
 31. *(L5)* **Étant donné** un corps de `POST /api/withdrawals` ou `/otp` contenant `phone`, `beneficiary`, `msisdn` ou tout champ inconnu, **alors** `400 validation_failed` (aucun bénéficiaire n'est acceptable).
+32. *(L6)* **Étant donné** une ouverture de WebSocket avec une `Origin` étrangère, sans session, pour un jeu non `live` ou non `crash`, **alors** `403` / `401` / `409` sans mise à niveau ; une manche non terminée ou inconnue → `404 round_not_found` identique ; les réponses du § 3 sexies satisfont les schémas partagés et ne contiennent ni graine d'une manche en cours ni donnée de joueur.
 
 ## 6. Interdits
 

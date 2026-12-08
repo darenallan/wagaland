@@ -131,6 +131,9 @@ Tâches planifiées :
 | `0 * * * *` | Purge des OTP et sessions expirés (L1) et des `webhook_events` de plus de 90 jours (L4). *L'expiration des dépôts `PENDING` se fait dans la tâche `*/5` (1 h, doc 08 § 1), plus fine que l'ancienne version « 24 h » de ce document.* | L1 / L4 |
 | `0 3 * * *` | Rapprochement quotidien avec `GET /transactions/` de SasPay + vérification des invariants du grand livre, rapport en cas d'écart | L4 |
 
+
+> **L6 (soumis le 8/12/2026) :** le binding `CRASH_ROOM` et la migration Durable Object `v1` ci-dessus sont **créés en L6** (classe `CrashRoom`, SQLite). Ajouts : limiteur `GAME_LIMITER` (namespace `1007`, 30 ouvertures de WebSocket / 60 s par IP) ; cron `*/5` : rattrapage des paris et manches d'Envol (doc 09 § 8) ; CSP `connect-src` + origine WebSocket ; en `wrangler dev`, les Durable Objects sont émulés localement (aucune ressource Cloudflare requise). Aucun nouveau secret.
+
 ## 4. Variables et secrets
 
 **Variables** (non secrètes, dans `wrangler.jsonc`) : `APP_ENV`, `APP_ORIGIN`, `LOG_LEVEL`, `APP_VERSION` (SHA du commit, injecté au déploiement), `THEME_AB` (`on`/`off` : interrupteur d'arrêt de l'A/B des thèmes), `SMS_PROVIDER`, `SASPAY_BASE_URL`, `SASPAY_CUSTOMER_EMAIL_DOMAIN` (domaine de l'e-mail technique exigé par SasPay, doc 08 § 5.1 ; `vinbet.test` en local, `<a-completer>` ailleurs, I-14), `PAYOUT_RELAY_URL`, `TURNSTILE_SITE_KEY` (aussi injectée au build du web en `PUBLIC_TURNSTILE_SITE_KEY`).

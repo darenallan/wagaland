@@ -1,5 +1,6 @@
 import { createApp } from './app.ts';
 import type { Env } from './env.ts';
+import { runGameJobs } from './jobs/games.ts';
 import { runDepositMatching } from './jobs/deposits-matching.ts';
 import { runDepositReconcile } from './jobs/deposits-reconcile.ts';
 import { runHealthCron } from './jobs/health-cron.ts';
@@ -9,6 +10,9 @@ import { runWithdrawalMatching } from './jobs/withdrawals-matching.ts';
 import { createLogger } from './lib/logger.ts';
 import { processWebhookMessage } from './modules/deposits/consumer.ts';
 import { processPayoutMessage } from './modules/withdrawals/consumer.ts';
+
+// Durable Object des jeux en temps réel (L6) : doit être exporté par le point d'entrée du Worker.
+export { CrashRoom } from './games/crash-room.ts';
 
 const app = createApp();
 
@@ -31,6 +35,7 @@ export default {
         );
         ctx.waitUntil(runDepositReconcile(env));
         ctx.waitUntil(runWithdrawalJobs(env));
+        ctx.waitUntil(runGameJobs(env));
         break;
       case '0 * * * *':
         ctx.waitUntil(runPurge(env));

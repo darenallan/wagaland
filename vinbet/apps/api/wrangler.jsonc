@@ -52,7 +52,13 @@
       "namespace_id": "1006",
       "simple": { "limit": 30, "period": 60 },
     },
+    // L6 : ouvertures de WebSocket des jeux, par IP.
+    { "name": "GAME_LIMITER", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
   ],
+
+  // L6 : salle d'Envol (une instance par jeu, nommée `<slug>:main`). Durable Object à stockage SQLite (API Hibernation).
+  "durable_objects": { "bindings": [{ "name": "CRASH_ROOM", "class_name": "CrashRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CrashRoom"] }],
 
   // L4 : file des webhooks SasPay (producteur : POST /api/webhooks/saspay ; consommateur : ce Worker).
   "queues": {
@@ -78,7 +84,7 @@
     ],
   },
 
-  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts ; L5 : + envoi/vérification des retraits. L1 : purge (horaire) ; L4 : + webhook_events.
+  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts ; L5 : + envoi/vérification des retraits ; L6 : + règlement de rattrapage des paris. L1 : purge (horaire) ; L4 : + webhook_events.
   // L4 : rapprochement quotidien avec SasPay + invariants du grand livre (03:00 UTC) ; L5 : + payouts.
   "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"] },
 

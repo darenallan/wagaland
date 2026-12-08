@@ -6,6 +6,8 @@ import { call, errorCode, get, withSql } from './helpers.ts';
 const SEEDED = ['envol', 'des-duel', 'la-roue', 'pile-ou-face', 'chasse-au-tresor'];
 
 interface Snapshot {
+  id: string;
+  config: Record<string, unknown>;
   slug: string;
   name: string;
   tagline: string;
@@ -20,16 +22,21 @@ let snapshot: Snapshot[] = [];
 beforeEach(async () => {
   snapshot = await withSql(
     (sql) => sql<Snapshot[]>`
-      SELECT slug, name, tagline, engine_type, status, sort_order, thumbnail_path FROM games`,
+      SELECT id, slug, name, tagline, engine_type, status, sort_order, thumbnail_path, config FROM games`,
   );
 });
 afterEach(async () => {
+  // Restauration par UPDATE : les jeux sont référencés par les manches et les paris (L6), on ne les supprime pas.
   await withSql(async (sql) => {
-    await sql`DELETE FROM games`;
+    // Jeux ajoutés par le test (jamais référencés) : supprimés ; les jeux d'origine sont remis à l'identique.
+    await sql`DELETE FROM games WHERE id NOT IN ${sql(snapshot.map((g) => g.id))}`;
     for (const g of snapshot) {
       await sql`
-        INSERT INTO games (slug, name, tagline, engine_type, status, sort_order, thumbnail_path)
-        VALUES (${g.slug}, ${g.name}, ${g.tagline}, ${g.engine_type}, ${g.status}, ${g.sort_order}, ${g.thumbnail_path})`;
+        UPDATE games
+           SET slug = ${g.slug}, name = ${g.name}, tagline = ${g.tagline}, engine_type = ${g.engine_type},
+               status = ${g.status}, sort_order = ${g.sort_order}, thumbnail_path = ${g.thumbnail_path},
+               config = ${sql.json(g.config)}
+         WHERE id = ${g.id}`;
     }
   });
 });

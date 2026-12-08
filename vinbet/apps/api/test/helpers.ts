@@ -35,6 +35,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
   delete base.AUTH_LIMITER;
   delete base.READ_LIMITER;
   delete base.WITHDRAWAL_LIMITER;
+  delete base.GAME_LIMITER;
   return {
     ...(base as unknown as Env),
     ASSETS: fakeAssets(),

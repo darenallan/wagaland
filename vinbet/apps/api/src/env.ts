@@ -44,6 +44,10 @@ export interface Env {
   readonly DEPOSIT_LIMITER?: RateLimiter;
   /** Routes de retrait (OTP, création, lecture) : 30 req / 60 s par IP (L5). */
   readonly WITHDRAWAL_LIMITER?: RateLimiter;
+  /** Ouvertures de WebSocket des jeux (L6) : 30 req / 60 s par IP. */
+  readonly GAME_LIMITER?: RateLimiter;
+  /** Salles des jeux en temps réel (L6) : un Durable Object `CrashRoom` par jeu (`<slug>:main`). Absent : jeu indisponible. */
+  readonly CRASH_ROOM?: DurableObjectNamespace;
   /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
   readonly WEBHOOK_QUEUE?: Queue<WebhookQueueMessage>;
   /** File des ordres de payout (L5, `vinbet-payout-orders`). Absente : le cron envoie lui-même les ordres (jamais de perte). */

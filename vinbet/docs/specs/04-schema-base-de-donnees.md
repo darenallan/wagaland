@@ -605,7 +605,7 @@ CREATE TABLE bets (
   auto_cashout_m100  integer,
   cashed_m100        integer,
   payout             bigint,
-  stake_entry_id     uuid REFERENCES ledger_entries(id),
+  stake_entry_id     uuid NOT NULL REFERENCES ledger_entries(id),   -- (constaté L6) toujours renseignée : un pari n'existe qu'avec sa mise débitée
   final_entry_id     uuid REFERENCES ledger_entries(id),  -- gain ou remboursement
   created_at         timestamptz NOT NULL DEFAULT now(),
   settled_at         timestamptz,

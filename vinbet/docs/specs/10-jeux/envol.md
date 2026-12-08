@@ -59,7 +59,7 @@ M100   = clamp( ⌊ rtpBp · 2^53 / ( 100 · (2^53 − U) ) ⌋ , 100 , capM100 
 
 Connexion : `GET /api/games/envol/ws` (en-tête `Upgrade: websocket`). Le Worker vérifie **avant** de transmettre au Durable Object : méthode, `Origin` strictement égal à `APP_ORIGIN` (sinon `403 origin_forbidden`, protection contre le détournement de WebSocket), session valide et `ACTIVE` (`401`/`403`), jeu `live` (sinon `409 game_unavailable`), quota `GAME_LIMITER` (30 ouvertures / 60 s / IP). Il joint l'identité du joueur au Durable Object par des en-têtes **internes** (les en-têtes de même nom envoyés par le client sont supprimés). Jamais de jeton dans l'URL.
 
-Messages JSON (un message ≤ **1 Kio**, schémas Valibot stricts dans `packages/shared/src/games/crash-protocol.ts`, champ `v: 1` et `t` = type) :
+Messages JSON (un message ≤ **1 Kio**, schémas Valibot stricts dans `packages/shared/src/games/protocol.ts`, champ `v: 1` et `t` = type) :
 
 | Sens | `t` | Contenu |
 |---|---|---|
@@ -127,6 +127,16 @@ Tous entiers. `rateMicro` borné à `[20, 200]`, `bettingMs` à `[5 000, 30 000]
 14. **Étant donné** une manche en cours, **alors** aucun message, aucune réponse d'API ni aucun log ne contient sa graine ni son résultat avant `ENDED` ; après, la page `/verifier` confirme engagement et résultat.
 15. **Étant donné** `games.status = 'maintenance'`, **alors** la manche en cours se termine et se règle, aucune nouvelle ne s'ouvre, les joueurs voient « Jeu en maintenance ».
 16. E2E : un joueur dépose en base, mise sur Envol, encaisse, voit son solde relu ; un autre perd ; la vérification publique de la manche réussit ; thèmes encre et indigo lisibles ; aucune erreur console.
+
+## 11 bis. Constaté à l'implémentation (L6)
+
+- **Salle** : `CrashRoom` est un Durable Object **SQLite** (Hibernation WebSocket, alarmes) nommé `<slug>:main` ; la logique est dans `CrashRoomCore` (horloge, stockage, transport, accès SQL injectés), testée avec une horloge simulée sur la vraie base. Une seule horloge côté salle : `betting_ends_at` et `started_at` viennent de la base (`now()`), jamais du client.
+- **Placement** : une seule transaction (session et joueur `ACTIVE`, rejeu par `(user, clientRef)`, manche lue `FOR SHARE` en `BETTING` **et** `betting_ends_at > now()`, bornes, `already_bet`, mise via `postEntry`, `INSERT bets`). `stake_entry_id` est `NOT NULL`. Un `clientRef` d'une manche passée est refusé (`validation_failed`).
+- **Règlement** : `settleBet` verrouille la ligne (`FOR UPDATE … WHERE status = 'PLACED'`), écrit dans le grand livre puis met à jour le pari, dans la même transaction. Lots de 50 ; en cas d'échec, nouvel essai toutes les 5 s jusqu'à `ended + 60 s`, puis le cron `*/5` (`runGameJobs`) prend le relais. Journaux : `round.exposure`, `bet.large_win`, `round.stalled`, `bet.settle_failed` (jamais de graine, de joueur en clair ni de numéro).
+- **Encaissement** : refusé (`validation_failed`) tant que le multiplicateur serveur ne dépasse pas ×1,00 (sinon la mise serait toujours rendue) ; refusé `too_late` si la fusée s'est envolée à la réception. **Le front désactive donc le bouton « Encaisser » jusqu'à ×1,01** (constaté par l'E2E : un clic à ×1,00 recevait « Demande refusée »).
+- **Front** : l'unité « FCFA » vient de `formatXof` (ne pas l'ajouter dans les textes). Reconnexion 1, 2, 4, 8 puis 15 s ; trois premiers essais ratés → écran d'échec avec « Réessayer » ; décalage d'horloge pris sur le meilleur aller-retour de `hello`/`ping`. La CSP `connect-src 'self'` suffit à la WebSocket de même origine (aucun `wss:` ajouté) ; le proxy de `vite dev` transmet les WebSocket (`ws: true`).
+- **Tests** : API 457 (placement, concurrence, salle avec horloge simulée, routes, migration montée/descendue/remontée), `packages/shared` 124 (vecteurs, **simulation de 1 M de manches**, courbe, protocole), web 151 (réducteur, connexion, formats, vérificateur). E2E `envol.spec.ts` : le jeu est passé `live` en SQL le temps du fichier puis **remis à son statut d'origine** ; le gagnant rejoue jusqu'à 8 manches si la fusée s'envole avant son encaissement (résultat aléatoire) ; un second joueur perd ; la page `/verifier` confirme engagement et résultat sans connexion ; thèmes encre et indigo lisibles, aucune erreur de console (le `401` de `GET /api/me` d'un visiteur anonyme est toléré).
+- **Mise en production** : Envol reste `coming_soon` (E-10). Passage à `live` : `UPDATE games SET status = 'live' WHERE slug = 'envol'`, sur accord du porteur du projet.
 
 ## 12. Hors périmètre (L6)
 

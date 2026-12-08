@@ -247,6 +247,14 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 28. *(L6)* **Étant donné** une manche terminée, **alors** `/verifier?round=<id>` affiche « Engagement conforme » et « Résultat conforme » ; une graine modifiée d'un caractère → non conforme ; sans session, la page reste accessible.
 29. *(L6)* **Étant donné** `prefers-reduced-motion`, **alors** aucune animation ; **étant donné** chaque écran du lot, **alors** aucun texte ni valeur de règle en dur, aucune erreur de console, navigation au clavier complète (Espace encaisse).
 
+## 2 sexies bis. Constaté à l'implémentation (L6)
+
+- Fichiers : `lib/engines/crash/{Crash.svelte,state.ts,connection.ts}` (réducteur pur testé, connexion WebSocket testée avec une fausse socket), `lib/api/rounds.ts`, `lib/format/multiplier.ts`, `lib/verifier/input.ts`, `routes/verifier/+page.svelte`. `lib/engines/index.ts` : `crash` → `Crash.svelte` (chargé par `import()` ; Envol reste en « Bientôt disponible » tant que `games.status ≠ live`).
+- **`/verifier` est publique** : `lib/auth/guard.ts` expose `PUBLIC_PATHS = ['/verifier']` ; la page essaie les jeux `crash` du catalogue, recalcule l'engagement (`commitmentOf`) et le résultat (`crashRound`) avec le code partagé, propose la saisie manuelle et la liste des dernières manches.
+- Le bouton « Encaisser » est **désactivé tant que le multiplicateur affiché ne dépasse pas ×1,00** ; les liens de vérification passent par `resolve('/verifier')` + `?round=<id>` ; chaque changement d'écran est annoncé dans une région `aria-live="polite"`.
+- `formatXof` ajoute déjà « FCFA » : les textes de `fr.ts` ne le répètent pas (un test E2E vérifie l'absence de « FCFA FCFA »).
+- Le test `no-hardcoded-games` compare par mot entier (le titre d'écran « Envolé » n'est pas le nom du jeu).
+
 ## 10. Interdits
 
 - Aucun nom de jeu, texte d'interface ou couleur en dur dans les composants.

@@ -255,7 +255,7 @@ Corps vide. Seulement `HELD` : libère l'argent, `200 Withdrawal` (`CANCELLED`).
 Règles : **doc 09** (socle) et **10/envol**. Aucune route n'accepte un identifiant de joueur, un résultat, un multiplicateur ni un horodatage du client.
 
 ### `GET /api/games/:slug/ws` (WebSocket)
-Seulement pour un jeu `engine_type = crash`, `status = live`. Contrôles **avant** la mise à niveau : `Origin` = `APP_ORIGIN` (sinon `403 origin_forbidden`), session valide `ACTIVE` (`401` / `403 profile_incomplete`), jeu disponible (`409 game_unavailable`), `GAME_LIMITER` (`429 rate_limited`). Messages : doc 10/envol § 6 (schémas dans `packages/shared/src/games/crash-protocol.ts`, `v: 1`).
+Seulement pour un jeu `engine_type = crash`, `status = live`. Contrôles **avant** la mise à niveau : `Origin` = `APP_ORIGIN` (sinon `403 origin_forbidden`), session valide `ACTIVE` (`401` / `403 profile_incomplete`), jeu disponible (`409 game_unavailable`), `GAME_LIMITER` (`429 rate_limited`). Messages : doc 10/envol § 6 (schémas dans `packages/shared/src/games/protocol.ts`, `v: 1`).
 
 ### `GET /api/games/:slug/rounds?limit=20` · `GET /api/games/:slug/rounds/:id`
 Publiques, **manches terminées seulement** (`ENDED`) ; sinon `404 round_not_found` (identique à un id inconnu). Aucune donnée de joueur.
@@ -265,6 +265,8 @@ Publiques, **manches terminées seulement** (`ENDED`) ; sinon `404 round_not_fou
   "resultM100": 133, "rtpBp": 9700, "capM100": 100000, "endedAt": "…" }
 ```
 `200 { items: Round[] }` (20 maximum, plus récentes d'abord) · `200 Round` · `404 round_not_found`.
+
+**Constaté à l'implémentation (L6).** Sans en-tête `Upgrade: websocket` : `400 validation_failed`. Jeu inconnu, masqué ou d'un autre moteur : `404 not_found` (même réponse, aucune fuite) ; jeu existant mais non `live` : `409 game_unavailable`. Les routes `rounds` répondent pour tout jeu `crash` non masqué (y compris en maintenance : la vérification publique reste possible) ; `limit` hors de 1 à 20 → `400 validation_failed`. Une fois la socket ouverte : session devenue invalide → fermeture `4001`, ouverture d'une 3ᵉ socket du même joueur → la plus ancienne est fermée en `4000` (au plus 2 par joueur), message invalide, > 1 Kio ou au-delà de 5 par seconde → `1008`. Limiteur dédié `GAME_LIMITER` (binding `GAME_LIMITER`, 1007).
 
 Nouveaux codes d'erreur (§ 4) : `bet_out_of_range` (422), `round_closed` (409), `already_bet` (409), `too_late` (409), `game_unavailable` (409), `round_not_found` (404). Les erreurs de jeu en cours de partie voyagent dans les messages WebSocket (`bet_rejected`, `cashout_rejected`, `error`), avec les mêmes codes.
 

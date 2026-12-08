@@ -136,6 +136,12 @@ Règles :
 | G-9 | Règlement rattrapé par cron de façon **déterministe** (§ 8) ; manche bloquée > 10 min → annulée et remboursée. | ✅ validée le 8/12/2026 |
 | G-10 | Page publique « Vérifier une partie » (`/verifier`) calculée **dans le navigateur** avec le code partagé. | ✅ validée le 8/12/2026 |
 
+## 12 bis. Constaté à l'implémentation (L6)
+
+- Code partagé : `packages/shared/src/games/{rng,crash,config,protocol}.ts` (vecteurs dans `packages/shared/test-vectors/games.json`) ; API : `apps/api/src/games/` (`rounds`, `settle`, `place-bet`, `crash-room-core`, `crash-room`, `routes`) et `jobs/games.ts` ; la configuration d'un jeu est relue et validée à chaque ouverture de manche (`parseCrashConfig`) puis **copiée** dans la manche (`game_rounds.config`).
+- Invariant **I6b** ajouté à `check:invariants` : une seule mise par pari, au plus un gain ou un remboursement.
+- Les tests qui modifient `games` (`catalog.test.ts`, `catalogue.spec.ts`) restaurent les lignes par `UPDATE` (jamais `DELETE`) : les manches référencent `games(id)`.
+
 ## 13. Interdits
 
 - Ne jamais calculer, deviner ni accepter un résultat, un multiplicateur ou un horodatage venant du client.

@@ -90,7 +90,7 @@ Critères de sortie : timeout simulé à l'appel du payout → aucun double payo
 
 ## L6 — Socle de jeux + Envol (Crash)
 
-> **Docs de L6 (8/12/2026) :** [09 — socle des jeux](09-socle-jeux.md) et [10/envol — fiche complète](10-jeux/envol.md), compléments 04 § 2 sexies, 05 § 3 sexies, 11 § 2 sexies, 13 § V4 quinquies, 14. **Validés par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 et E-1 à E-10, sans modification) : implémentation en cours.
+> **Docs de L6 (8/12/2026) :** [09 — socle des jeux](09-socle-jeux.md) et [10/envol — fiche complète](10-jeux/envol.md), compléments 04 § 2 sexies, 05 § 3 sexies, 11 § 2 sexies, 13 § V4 quinquies, 14. **Validés par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 et E-1 à E-10, sans modification). **Lot terminé le 8/12/2026 — en local + CI** ; Envol reste `coming_soon` (E-10), non joué contre de vrais paiements (L4/L5 non validés en sandbox).
 
 **Objectif :** premier jeu jouable en argent réel, équitable et vérifiable.
 

@@ -53,7 +53,7 @@ npm ci && npm run db:migrate
 npm run dev                      # web (5173) + api (8787) + fake-saspay (8788)
 npm test                         # migre vinbet_test puis lance les tests de chaque workspace (vraie base)
 npm run test:e2e                 # crée/complète apps/api/.dev.vars (secrets factices), migre, build du web (Turnstile factice), Playwright contre `wrangler dev` (PW_CHROMIUM_PATH = Chromium préinstallé)
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm run build   # lint lance d'abord `svelte-kit sync` (sans les types générés, la règle de navigation de Svelte ne voit plus `resolve()` : avertissement « directive inutilisée » en CI)
 npm run withdrawals -- list|approve <id> --by <nom>|reject <id> --by <nom> --reason <texte>   # approbation MANUELLE des retraits (jusqu'à L8)
 npm run check:invariants [-- --test]  # invariants du grand livre (dont I6a retraits et I6b paris) (DATABASE_URL, ou la base de test avec --test) ; code 1 au premier écart
 npm run db:migrate | db:rollback | db:new <nom> | db:seed | db:reset   # dbmate ; reset/seed refusés hors base locale

@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "sync:kit": "svelte-kit sync",
     "sync:brand": "node scripts/sync-brand.mjs",
     "dev": "npm run sync:brand && vite dev --port 5173 --strictPort",
     "build": "npm run sync:brand && vite build",

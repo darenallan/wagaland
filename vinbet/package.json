@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "node tools/scripts/dev.mjs",
     "build": "npm run build -w @vinbet/web && npm run build -w @vinbet/api",
-    "lint": "eslint . --max-warnings=0 && prettier --check . && (cd apps/payout-relay && test -z \"$(gofmt -l .)\")",
+    "lint": "npm run sync:kit -w @vinbet/web && eslint . --max-warnings=0 && prettier --check . && (cd apps/payout-relay && test -z \"$(gofmt -l .)\")",
     "format": "prettier --write . && (cd apps/payout-relay && gofmt -w .)",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node tools/scripts/test.mjs",

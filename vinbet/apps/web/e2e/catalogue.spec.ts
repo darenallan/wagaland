@@ -97,12 +97,13 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
+  // UPDATE (pas DELETE) : l'id et la config des jeux sont référencés par les manches et les paris.
   await sql.begin(async (tx) => {
-    await tx`DELETE FROM games`;
     for (const g of snapshot) {
       await tx`
-        INSERT INTO games (slug, name, tagline, engine_type, status, sort_order, thumbnail_path)
-        VALUES (${g.slug}, ${g.name}, ${g.tagline}, ${g.engine_type}, ${g.status}, ${g.sort_order}, ${g.thumbnail_path})`;
+        UPDATE games SET name = ${g.name}, tagline = ${g.tagline}, engine_type = ${g.engine_type},
+               status = ${g.status}, sort_order = ${g.sort_order}, thumbnail_path = ${g.thumbnail_path}
+         WHERE slug = ${g.slug}`;
     }
   });
 });

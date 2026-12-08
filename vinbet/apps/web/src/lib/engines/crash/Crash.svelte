@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { m100AtMs, payoutFor, type ClientMessage } from '@vinbet/shared/games/crash';
+  import { m100AtMs, MIN_M100, payoutFor, type ClientMessage } from '@vinbet/shared/games/crash';
   import { formatXof } from '@vinbet/shared/money';
   import type { Game } from '@vinbet/shared/schemas';
   import { fetchWallet } from '#lib/api/wallet.ts';
@@ -191,7 +191,7 @@
 
   function cashOut(): void {
     const bet = view.myBet;
-    if (!bet || !online || cashing) return;
+    if (!bet || !online || cashing || m100Now <= MIN_M100) return;
     view = { ...view, cashoutError: null };
     cashing = send({ v: 1, t: 'cash_out', betId: bet.id });
   }
@@ -212,7 +212,7 @@
   {/if}
 
   <p class="balance vb-muted">
-    {fr.envol.balance} : <strong>{balance === null ? '…' : `${formatXof(balance)} FCFA`}</strong>
+    {fr.envol.balance} : <strong>{balance === null ? '…' : formatXof(balance)}</strong>
   </p>
 
   {#if screen === 'connecting'}
@@ -352,7 +352,7 @@
             bind:this={cashButton}
             type="button"
             class="vb-btn vb-btn--primary cash"
-            disabled={!online || cashing}
+            disabled={!online || cashing || m100Now <= MIN_M100}
             onclick={cashOut}
           >
             {cashing

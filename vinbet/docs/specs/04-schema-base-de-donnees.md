@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — validé le 8/12/2026)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — validé le 8/12/2026)**, **plus `game_seeds` et les colonnes d'instantané de `bets` de L7 (§ 2 septies — ⏳ soumis le 11/12/2026, en attente de validation)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -633,6 +633,77 @@ Notes :
 - `bets.round_id IS NULL` (jeux instantanés) : colonnes de graine client et de `nonce` joueur ajoutées par la migration de L7 (« compléments 04 »).
 - Une migration mergée ne se modifie pas (DF-15) : cette section est le brouillon soumis ; la migration sera écrite à l'identique après validation.
 
+## 2 septies. Migration `…_games_instant.sql` (L7) — ⏳ soumise le 11/12/2026
+
+Jeux instantanés : paires de graines des joueurs et colonnes de pari. Règles : **doc 09 § 14** et fiches `10-jeux/{pile-ou-face,des-duel,la-roue,chasse-au-tresor}.md`. Aucune nouvelle écriture de grand livre (`bet_stake`, `bet_win`, `bet_refund` suffisent). La **graine serveur n'est jamais en base** avant sa révélation : elle se dérive de `GAME_SEED_KEY` (doc 09 § 14.1) ; seul `commitment` est stocké.
+
+```sql
+-- migrate:up
+-- Configuration des 4 jeux (doc 09 § 14.4 ; valeurs des fiches). Validée par un schéma Valibot par engine_type à chaque lecture.
+UPDATE games SET config = '{"minBet":250,"maxBet":500000,"maxPayout":5000000,"rtpBp":9700,"winM100":194}'::jsonb WHERE slug = 'pile-ou-face';
+UPDATE games SET config = '{"minBet":250,"maxBet":500000,"maxPayout":5000000,"rtpBp":9700,"winM100":193,"tieM100":100}'::jsonb WHERE slug = 'des-duel';
+UPDATE games SET config = '{"minBet":250,"maxBet":500000,"maxPayout":5000000,"rtpBp":9700,"segments":[1000,50,0,150,0,100,200,0,50,100,0,50,300,0,100,150,100,50,0,200,0,50,0,50,0,500,50,0,150,50,0,200,50,100,0,100,0,300,100,0,100,0,150,0,50,0,50,100,0,100]}'::jsonb WHERE slug = 'la-roue';
+UPDATE games SET config = '{"minBet":250,"maxBet":500000,"maxPayout":5000000,"rtpBp":9700,"cells":25,"columns":5,"mineChoices":[1,3,5,10],"defaultMines":3,"openTtlMs":3600000}'::jsonb WHERE slug = 'chasse-au-tresor';
+
+CREATE TABLE game_seeds (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id        uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  seed_index     integer NOT NULL,                      -- séquence par joueur (≥ 1) : entre dans la dérivation de la graine
+  key_version    smallint NOT NULL DEFAULT 1,           -- version de GAME_SEED_KEY utilisée pour dériver la graine
+  commitment     text NOT NULL,                         -- hex(SHA-256(graine)), affiché avant tout pari
+  client_seed    text NOT NULL,                         -- modifiable tant que ACTIVE
+  next_nonce     bigint NOT NULL DEFAULT 1,             -- jamais remis à 1 ; +1 par pari
+  status         text NOT NULL DEFAULT 'ACTIVE',        -- ACTIVE | REVEALED
+  revealed_seed  text,                                  -- NULL jusqu'à REVEALED (rotation)
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  revealed_at    timestamptz,
+  CONSTRAINT game_seeds_index_key UNIQUE (user_id, seed_index),
+  CONSTRAINT game_seeds_index_pos CHECK (seed_index >= 1),
+  CONSTRAINT game_seeds_status_valid CHECK (status IN ('ACTIVE','REVEALED')),
+  CONSTRAINT game_seeds_commitment_fmt CHECK (commitment ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT game_seeds_revealed_fmt CHECK (revealed_seed IS NULL OR revealed_seed ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT game_seeds_client_seed_fmt CHECK (client_seed ~ '^[A-Za-z0-9_-]{1,32}$'),
+  CONSTRAINT game_seeds_nonce_pos CHECK (next_nonce >= 1),
+  CONSTRAINT game_seeds_revealed_complete CHECK ((status = 'REVEALED') = (revealed_seed IS NOT NULL AND revealed_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX game_seeds_one_active ON game_seeds (user_id) WHERE status = 'ACTIVE';
+
+ALTER TABLE bets
+  ADD COLUMN seed_id     uuid REFERENCES game_seeds(id) ON DELETE RESTRICT,   -- NULL : pari d'une manche (Envol)
+  ADD COLUMN seed_nonce  bigint,
+  ADD COLUMN client_seed text,                           -- graine client EN VIGUEUR au pari (la paire peut en changer ensuite)
+  ADD COLUMN params      jsonb,                          -- paramètres du pari (immuables) : {"side":"pile"}, {"mines":3}, {}
+  ADD COLUMN result      jsonb,                          -- résultat ; mines : cases révélées tant que ouvert (modifiable)
+  ADD COLUMN config      jsonb,                          -- instantané de games.config au pari
+  ADD COLUMN touched_at  timestamptz NOT NULL DEFAULT now(),   -- dernière action (TTL des parties mines ouvertes)
+  ADD CONSTRAINT bets_instant_complete CHECK (
+    (seed_id IS NOT NULL) = (round_id IS NULL)
+    AND (seed_id IS NULL) = (seed_nonce IS NULL)
+    AND (seed_id IS NULL) = (client_seed IS NULL)
+    AND (seed_id IS NULL) = (params IS NULL)
+    AND (seed_id IS NULL) = (config IS NULL)
+    AND (seed_nonce IS NULL OR seed_nonce >= 1)),
+  ADD CONSTRAINT bets_client_seed_fmt CHECK (client_seed IS NULL OR client_seed ~ '^[A-Za-z0-9_-]{1,32}$');
+CREATE UNIQUE INDEX bets_seed_nonce_key ON bets (seed_id, seed_nonce) WHERE seed_id IS NOT NULL;     -- un nonce ne sert qu'une fois
+CREATE UNIQUE INDEX bets_one_open_instant ON bets (user_id, game_id) WHERE status = 'PLACED' AND round_id IS NULL;  -- une partie ouverte
+CREATE INDEX bets_open_touched_idx ON bets (touched_at) WHERE status = 'PLACED' AND round_id IS NULL;               -- cron des parties abandonnées
+CREATE INDEX bets_user_game_idx ON bets (user_id, game_id, created_at DESC);
+
+-- game_seeds_guard : user_id, seed_index, key_version, commitment, created_at immuables ; client_seed modifiable seulement
+--   tant que ACTIVE ; next_nonce ne fait que croître ; ACTIVE → REVEALED une seule fois (revealed_seed et revealed_at posés
+--   ensemble) ; REVEALED figé ; ni DELETE ni TRUNCATE (même modèle que withdrawals_guard).
+-- bets_guard (CREATE OR REPLACE) : ajoute seed_id, seed_nonce, client_seed, params, config aux colonnes immuables ;
+--   `result` et `touched_at` ne changent que tant que PLACED (touched_at ne recule jamais) ; le reste de L6 est inchangé.
+
+-- migrate:down
+-- Destructeur : réservé au local et aux tests. Restaure bets_guard de L6, supprime game_seeds et les colonnes ajoutées.
+```
+
+Notes :
+- Un pari instantané traverse `PLACED` **dans la transaction de placement** (insert puis `settleBet`) ; seuls les paris `mines` restent `PLACED` entre deux requêtes (`bets_one_open_instant`).
+- `bets.result` d'un pari terminé contient la **disposition complète** (mines), les dés, le segment ou le côté (doc 10) ; il ne contient **jamais** la graine serveur.
+- Une migration mergée ne se modifie pas (DF-15) : cette section est le brouillon soumis ; la migration sera écrite à l'identique après validation.
+
 ## 3. Règles d'usage (applicatives)
 
 - **Création d'un compte** (doc 06 § 3) : `INSERT INTO users … ON CONFLICT (phone_e164) DO NOTHING`, puis `SELECT`. `users` et `auth_identities` sont créés dans la **même transaction** que la session et l'audit.
@@ -684,6 +755,12 @@ Notes :
 31. *(L6)* **Étant donné** les transitions du doc 09 § 5, **alors** seules celles-ci sont acceptées ; une manche `ENDED` sans graine ou sans résultat, un pari `WON` sans paiement ni écriture, ou une graine mal formée sont refusés.
 32. *(L6)* **Étant donné** deux paris d'un même joueur dans la même manche, ou la même `client_ref` pour un même joueur, **alors** le second est refusé ; une même `client_ref` pour deux joueurs est acceptée.
 
+33. *(L7)* **Étant donné** `up`, `rollback`, `up`, **alors** `game_seeds` est recréée vide, les colonnes de `bets` disparaissent puis reviennent, et la config des 4 jeux vaut celle des fiches.
+34. *(L7)* **Étant donné** deux paires `ACTIVE` pour un même joueur, un `seed_index` en double, une graine client hors `^[A-Za-z0-9_-]{1,32}$`, un `next_nonce` < 1, ou un `REVEALED` sans graine révélée, **alors** refusé ; un `UPDATE` de `commitment`, `seed_index` ou `user_id`, un recul de `next_nonce`, une modification d'une paire `REVEALED`, un `DELETE` ou `TRUNCATE`, **alors** exception (y compris avec le rôle propriétaire).
+35. *(L7)* **Étant donné** deux paris avec le même `(seed_id, seed_nonce)`, **alors** le second est refusé ; deux paris `PLACED` d'un même joueur pour un même jeu instantané, **alors** le second est refusé ; un pari avec `seed_id` et `round_id` à la fois, ou sans l'un ni l'autre, ou avec `seed_id` sans `params`/`config`/`client_seed`, **alors** refusé.
+36. *(L7)* **Étant donné** un `UPDATE` de `seed_id`, `seed_nonce`, `client_seed`, `params` ou `config` d'un pari, ou de `result` d'un pari non `PLACED`, **alors** exception ; `result` et `touched_at` d'un pari `PLACED` se modifient, `touched_at` ne recule pas.
+37. *(L7)* **Étant donné** les paris d'Envol existants (L6) avant et après la migration, **alors** ils sont inchangés (`seed_id` et colonnes d'instantané `NULL`) et tous les tests de L6 passent.
+
 ## 5. Interdits
 
 - Ne jamais stocker un code OTP, un jeton de session, une IP ni un numéro de téléphone dans `audit_log.metadata` en clair.
@@ -692,3 +769,4 @@ Notes :
 - Ne jamais écrire dans `ledger_*` hors `postEntry()`, ni désactiver un trigger du grand livre, ni corriger un solde par `UPDATE`.
 - Ne jamais supprimer un utilisateur (`ON DELETE RESTRICT`) : la suppression de compte relève d'une procédure juridique (hors périmètre).
 - *(L4)* Ne jamais supprimer ni modifier directement un dépôt (états finaux figés) ; ne jamais stocker le corps d'un webhook, un OTP de paiement ni un numéro de téléphone dans `deposits`, `webhook_events` ou leurs métadonnées d'audit.
+- *(L7)* Ne jamais stocker une graine serveur dans `game_seeds` avant sa révélation ni dans `bets.result`/`config` ; ne jamais remettre `next_nonce` à 1 ni réutiliser un `(seed_id, seed_nonce)` ; ne jamais renvoyer `seed_id`, `key_version` ni `config` d'un pari à un autre joueur.

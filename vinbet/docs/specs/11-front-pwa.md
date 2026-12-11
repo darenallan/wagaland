@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — validés le 7/12/2026** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — validés le 7/12/2026** · **L7 : § 2 septies et critères 30 à 38 — ⏳ soumis le 11/12/2026, en attente de validation** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -159,6 +159,33 @@ Public (sans session) : paramètre `round` facultatif (UUID validé) ; saisie ou
 
 Points d'entrée : la page du jeu (lien « Vérifier ») et le pied de la fiche du jeu.
 
+## 2 septies. Écrans du lot L7 — jeux instantanés (⏳ soumis le 11/12/2026)
+
+Surface **sombre** du catalogue, mobile d'abord (Pixel 7, 412 px ; grille de 5 colonnes lisible dès 360 px). Règles : doc 09 § 14 et fiches `10-jeux/<slug>.md`. **Aucun nom de jeu, texte, valeur de règle, table de gains ni couleur en dur** : limites, multiplicateurs, segments, choix de pièges et durées viennent de `GET /api/games/:slug/rules` ; textes dans `fr.ts` (`jeu.*`, `equite.*`) ; couleurs `--vb-*`. Le front **n'a aucun générateur aléatoire utilisé pour un résultat** (les tours supplémentaires de la roue et le décor d'animation sont décoratifs).
+
+### Moteurs (chargés par `import()` quand `status = live`, table `lib/engines/index.ts`)
+`coinflip` → `engines/coinflip/Coinflip.svelte` · `dice` → `engines/dice/Dice.svelte` · `wheel` → `engines/wheel/Wheel.svelte` · `mines` → `engines/mines/Mines.svelte`. Composants **communs** (`engines/instant/`) : `BetForm.svelte` (mise, raccourcis 250 · 1 000 · 5 000 · 25 000 · dernière mise **filtrés par `limits`**, bouton principal, erreur sous le champ, aucune requête hors bornes), `FairnessPanel.svelte` (« Équité » : engagement, graine client modifiable, lien « Vérifier mes parties », bouton « Changer de graine » avec explication), `ResultBanner.svelte` (gagné / perdu / mise rendue, **libellé calculé du signe de `payout − stake`**), `RecentBets.svelte` (10 derniers résultats, texte **et** pastille). Une requête `POST …/bets` par clic : le bouton est désactivé pendant l'appel (double clic = une seule requête, même `Idempotency-Key`, qui n'est pas persistée).
+
+### Déroulé commun (jeux à règlement immédiat : Pile ou Face, Dés Duel, La Roue)
+| État | Affichage |
+|---|---|
+| Chargement | « Chargement du jeu… » (`role="status"`) ; `rules` en échec → message + « Réessayer » |
+| Prêt | formulaire de mise (+ côté pour Pile ou Face), règles courtes lues de `rules`, panneau « Équité » replié |
+| Envoi | bouton désactivé « Lancement… » ; **aucune animation avant la réponse** |
+| Animation | pièce **1,2 s** · dés **1,5 s** · roue **4 s** ; bouton « Passer » (Échap) ; `prefers-reduced-motion` : **aucun mouvement**, résultat immédiat (roue : secteur mis en évidence) |
+| Résultat | bandeau annoncé en `aria-live="polite"` ; **le solde n'est relu (`GET /api/wallet`) qu'à la fin de l'animation** ; bouton « Rejouer · {dernière mise} » (nouvelle action explicite, jamais automatique) |
+| Erreur | message du catalogue (`insufficient_funds` → lien « Déposer » vers `/caisse/depot`) ; réponse perdue → relire `GET …/bets` avant de proposer de rejouer |
+| Indisponible | « Jeu momentanément indisponible » (`game_unavailable`) |
+
+### Chasse au trésor (état ouvert)
+Avant la partie : choix des pièges (radios issues de `rules.mineChoices`, défaut `defaultMines`), mise, tableau « Gains par case » (replié), bouton « Commencer · {mise} ». Pendant : grille 5 × 5 de boutons ≥ 48 px, chacun `aria-label` « Case N sur 25, non révélée / trésor » ; affichage du multiplicateur actuel, du gain actuel et du prochain palier **tels que renvoyés** ; bouton « Encaisser {gain} FCFA » (désactivé tant que `canCashOut = false`) ; texte « Si vous quittez la page, votre partie reste ouverte {durée lue de `openTtlMs`} puis est encaissée automatiquement ». Au chargement : `GET …/bets/open` rétablit la grille (aucune donnée de partie en `localStorage`/`sessionStorage`). Fin : disposition complète (icône **et** libellé « Piège » / « Trésor ») ; annonce `aria-live="polite"` à chaque case et à la fin. Une action en cours désactive la grille (pas de double révélation) ; une réponse perdue relit `GET …/bets/open`.
+
+### `/verifier` — onglet « Mes parties » (session requise pour cet onglet seulement)
+Public pour Envol (inchangé). Nouvel onglet : liste des paris terminés du joueur (`GET /api/games/:slug/bets`), pour chaque pari dont la paire est `REVEALED` : le **navigateur** recalcule (`packages/shared/src/games/*`, WebCrypto, même code que le Worker) l'engagement, puis le résultat depuis (graine serveur, graine client du pari, nonce, jeu, paramètres, **config du pari**) et affiche « Engagement conforme / Résultat conforme » ou la différence. Saisie manuelle (graine serveur, graine client, nonce, jeu) pour un visiteur ou une vérification externe. Pour une paire encore active : « Changez de graine pour pouvoir vérifier ces parties » + bouton (avec avertissement : c'est définitif pour la paire).
+
+### Accessibilité et surface
+Cibles ≥ 44 px ; un seul `h1` par écran, focus sur le titre à chaque changement d'état ; contrastes vérifiés dans les deux thèmes ; couleur **jamais seule** (côté, dés, multiplicateur, piège/trésor ont toujours un libellé) ; annonces d'état seulement (jamais à chaque image d'animation) ; aucun son ; aucun texte juridique (emplacement `<LegalNotice />`). Garde réseau : `lib/api/client.ts` n'autorise `cache: 'default'` que pour `GET /api/games` et `GET /api/games/:slug` (**correspondance exacte** : `/rules`, `/bets*` et `/api/seeds*` sont toujours `no-store`).
+
 ## 3. Composants (`apps/web/src/lib/components/`)
 
 | Composant | Rôle |
@@ -246,6 +273,16 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 27. *(L6)* **Étant donné** une mise < 250 ou > 500 000 (limites reçues du serveur), **alors** erreur sous le champ, aucune requête de mise.
 28. *(L6)* **Étant donné** une manche terminée, **alors** `/verifier?round=<id>` affiche « Engagement conforme » et « Résultat conforme » ; une graine modifiée d'un caractère → non conforme ; sans session, la page reste accessible.
 29. *(L6)* **Étant donné** `prefers-reduced-motion`, **alors** aucune animation ; **étant donné** chaque écran du lot, **alors** aucun texte ni valeur de règle en dur, aucune erreur de console, navigation au clavier complète (Espace encaisse).
+30. *(L7)* **Étant donné** Pile ou Face `live` et un joueur `ACTIVE` approvisionné, **quand** il choisit « Face », mise 1 000 et lance, **alors** aucune animation avant la réponse, puis « Gagné : +940 FCFA » ou « Perdu : −1 000 FCFA » selon la réponse du serveur ; le solde relu **après** l'animation est cohérent avec le grand livre ; sans côté choisi, le bouton reste désactivé.
+31. *(L7)* **Étant donné** une mise < 250 ou > la limite reçue de `rules`, **alors** erreur sous le champ et **aucun** `POST` émis ; un double clic sur « Lancer » → une seule requête effective.
+32. *(L7)* **Étant donné** Dés Duel, **alors** les quatre dés et les deux totaux affichés sont ceux de `result` ; une égalité affiche « Mise rendue » (pas « Gagné ») ; La Roue : le secteur d'arrêt est celui de `result.index` et la « Table des gains » textuelle vient de `rules.table`.
+33. *(L7)* **Étant donné** `prefers-reduced-motion` ou « Passer », **alors** aucune animation et le résultat est annoncé immédiatement ; **étant donné** un `WON` dont le paiement est inférieur à la mise (La Roue ×0,5), **alors** « −… FCFA », jamais « Gagné ».
+34. *(L7)* **Étant donné** Chasse au trésor, **quand** le joueur ouvre une partie (3 pièges), révèle une case sûre puis recharge la page, **alors** la grille et les valeurs sont rétablies depuis `GET …/bets/open` ; « Encaisser » est désactivé avant la première case ; aucun piège n'est visible ni présent dans le DOM, le réseau ou le stockage tant que la partie est ouverte (test : recherche des positions dans le DOM et les réponses).
+35. *(L7)* **Étant donné** un piège révélé, **alors** disposition complète (« Piège » / « Trésor » en texte et icône), partie terminée, solde relu ; **étant donné** un encaissement automatique (plafond ou grille complète), **alors** le message l'explique.
+36. *(L7)* **Étant donné** `/verifier` (onglet « Mes parties ») et une paire révélée par « Changer de graine », **alors** engagement et résultats de chaque pari sont confirmés ; une graine modifiée d'un caractère → « non conforme » ; pour une paire encore active, le message d'invitation à changer de graine ; sans session, la saisie manuelle reste utilisable.
+37. *(L7)* **Étant donné** un jeu passé `maintenance`, **alors** « Jeu en maintenance » (jeux immédiats) ; une partie `mines` ouverte reste jouable et encaissable.
+38. *(L7)* **Étant donné** chaque écran du lot, **alors** aucun texte, nom de jeu, valeur de règle ou couleur en dur, aucune erreur de console ni violation CSP, navigation au clavier complète, cibles ≥ 44 px, contrastes conformes dans les deux thèmes, aucun résultat ni graine dans `localStorage`/`sessionStorage` ni cache HTTP.
+
 
 ## 2 sexies bis. Constaté à l'implémentation (L6)
 
@@ -264,3 +301,4 @@ Tout le texte visible est dans `lib/i18n/fr.ts`, regroupé par écran (`catalogu
 - Aucun contenu juridique rédigé par Claude.
 - *(L3)* Aucun solde ni historique stocké hors de l'état du composant ; aucun calcul de solde côté client (on affiche `available`, `onHold` et `balanceAfter` tels que le serveur les renvoie) ; aucun montant formaté à la main (`formatXof` / `formatSignedXof`).
 - *(L4)* Aucun code de paiement, identifiant de dépôt ou montant stocké hors de l'état du composant et de l'URL ; jamais de redirection automatique vers une URL reçue de l'API sans geste de l'utilisateur ; jamais de `{@html}` sur un texte venant de l'API ; jamais de déduction de l'opérateur depuis le numéro ; jamais de crédit « affiché » avant que l'API renvoie `CREDITED`.
+- *(L7)* Aucun résultat, multiplicateur, table de gains, nombre de pièges ou durée de partie codé en dur ou calculé côté client ; jamais d'animation avant la réponse du serveur ; jamais de pari automatique ou en série ; jamais de graine ni de disposition de pièges stockée côté client ; jamais de couleur seule pour porter un résultat.

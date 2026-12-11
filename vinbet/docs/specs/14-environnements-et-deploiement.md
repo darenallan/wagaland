@@ -133,6 +133,8 @@ Tâches planifiées :
 
 
 > **L6 (validé le 8/12/2026) :** le binding `CRASH_ROOM` et la migration Durable Object `v1` ci-dessus sont **créés en L6** (classe `CrashRoom`, SQLite). Ajouts : limiteur `GAME_LIMITER` (namespace `1007`, 30 ouvertures de WebSocket / 60 s par IP) ; cron `*/5` : rattrapage des paris et manches d'Envol (doc 09 § 8) ; CSP `connect-src` + origine WebSocket ; en `wrangler dev`, les Durable Objects sont émulés localement (aucune ressource Cloudflare requise). Aucun nouveau secret.
+>
+> **L7 (⏳ soumis le 11/12/2026, en attente de validation) :** nouveau secret `GAME_SEED_KEY` (≥ 32 octets aléatoires ; `wrangler secret put GAME_SEED_KEY` en staging/production, exemple **factice** dans `.dev.vars.example`) — valeur et emplacement de sauvegarde : `<a-completer>` (à ajouter au § 10) ; nouveau limiteur `BET_LIMITER` (namespace `1008`, 120 requêtes / 60 s par IP, routes `/api/games/:slug/bets*` et `/api/seeds*`) ; le cron `*/5` (`runGameJobs`) règle aussi les parties `mines` abandonnées (`openTtlMs`, doc 10/chasse-au-tresor § 2). Aucune nouvelle ressource Cloudflare (pas de Durable Object pour les jeux instantanés : un pari = une transaction SQL, doc 09 § 14.3).
 
 ## 4. Variables et secrets
 

@@ -100,9 +100,13 @@ Critères de sortie : simulation de 1 M de manches → RTP dans la tolérance d�
 
 ## L7 — Les 4 autres jeux
 
+> **Docs de L7 (11/12/2026) — ⏳ en attente de validation du porteur du projet :** [09 § 14 (jeux instantanés)](09-socle-jeux.md), fiches complètes [pile-ou-face](10-jeux/pile-ou-face.md), [des-duel](10-jeux/des-duel.md), [la-roue](10-jeux/la-roue.md), [chasse-au-tresor](10-jeux/chasse-au-tresor.md), compléments 04 § 2 septies, 05 § 3 septies, 07 (I6c), 11 § 2 septies, 13 § V4 sexies, 14. Décisions J-1 à J-12 (communes), P-1 à P-5, D-1 à D-6, R-1 à R-7, C-1 à C-10. **Aucun code avant validation.**
+
 **Objectif :** Dés Duel, La Roue, Pile ou Face, Chasse au trésor jouables, chacun sur le socle L6.
 
-Critères de sortie : par jeu, tests statistiques de RTP, cas limites de la fiche couverts, passage en `active` par simple mise à jour en base.
+Périmètre : migration `game_seeds` + colonnes d'instantané de `bets` ; code partagé `packages/shared/src/games/{draw,coinflip,dice,wheel,mines,instant-config}.ts` (+ vecteurs produits par un script de référence indépendant) ; module `apps/api/src/games/` (paires de graines, `placeInstantBet`, `settleBetIn`, routes `/rules`, `/bets*`, `/api/seeds*`, expiration des parties `mines`) ; moteurs du front et onglet « Mes parties » de `/verifier` ; `GAME_SEED_KEY` et `BET_LIMITER` ; `check:invariants` I6c.
+
+Critères de sortie : par jeu, tests statistiques de RTP (1 M de paris simulés, ±4 σ) et RTP exact par énumération, cas limites de la fiche couverts, passage en `live` par simple mise à jour en base — **mais les 4 jeux restent `coming_soon`** à la fin du lot (J-12) ; CI complète verte.
 
 ## L8 — Back-office + points d'extension conformité
 

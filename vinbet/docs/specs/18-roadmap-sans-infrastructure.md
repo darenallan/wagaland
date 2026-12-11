@@ -66,6 +66,8 @@ L0 à L5 sont terminés en local + CI (L4 et L5 non validés en sandbox). Le por
 - **L5 — terminé le 7/12/2026 en local + CI, non validé en sandbox (I-11)** : doc 08 §§ 16 à 27 (retraits, relais, décisions W-1 à W-9), compléments 04 § 2 quinquies (`withdrawals`, step-up), 05 § 3 quinquies, 06 § 6 bis, 11 § 2 quinquies, 13 § V4 quater, 14 §§ 4 et 8. Décisions W-1 à W-9 validées sans modification. **Réalisé :** migration `withdrawals` + step-up de `otp_challenges`, relais Go (`apps/payout-relay` : ordres signés, journal, plafonds), faux SasPay (payouts) et faux relais, client du relais côté Worker, module `withdrawals` (options, step-up, création, approbation, envoi, règlement, file, crons, rapprochement), script d'approbation `tools/scripts/withdrawals.mjs`, écrans `/caisse/retrait` et `/caisse/retrait/[id]`, bouton « Retirer » du portefeuille, tests d'API (402 au total), tests Go et E2E (`retrait.spec.ts`). Les écarts avec le texte validé sont dans le doc 08 § 28. **Reste :** VPS, IP déclarée chez SasPay, scan de ports, test sandbox (clé `PAYOUT`, I-11).
 - **L6 — terminé le 8/12/2026 (en local + CI), docs validés le 8/12/2026** : [09 (socle des jeux)](09-socle-jeux.md), [10/envol (fiche complète)](10-jeux/envol.md), compléments 04 § 2 sexies (`game_rounds`, `bets`, `games.config`), 05 § 3 sexies, 11 § 2 sexies, 13 § V4 quinquies, 14. Décisions G-1 à G-10 et E-1 à E-10 validées sans modification. (Rappel de la rédaction initiale : **Valeurs déjà reçues (7/12/2026), à reprendre dans ces docs :** mise minimum **250 XOF**, mise maximum **500 000 XOF**, RTP d'Envol **97 %** (le message disait « L7 » : Envol relève de L6, à confirmer). **Reste à décider :** le gain maximum par pari, et si les bornes de mise valent pour les 5 jeux. *Fixés par G-1 et G-2 du doc 09 (paiement maximal 5 000 000 XOF).*)
 
+- **L7 — docs soumis le 11/12/2026** : [09 § 14](09-socle-jeux.md) (paire de graines par joueur, pari instantané en une transaction, mise maximale effective, parties `mines`), fiches complètes des 4 jeux ([10-jeux](10-jeux/00-index.md)), compléments 04 § 2 septies, 05 § 3 septies, 07 (I6c), 11 § 2 septies, 13 § V4 sexies, 14. **Valeurs proposées (à valider) :** Pile ou Face ×1,94 (97,00 %) ; Dés Duel 2 dés, égalité = mise rendue, ×1,93 (96,89 %) ; La Roue 50 segments, ×0 à ×10 (97,00 %) ; Chasse au trésor 5 × 5, 1/3/5/10 pièges (≤ 97 %, ≥ 96,25 % par palier) ; mise 250 à 500 000, paiement max. 5 000 000 pour les 4. **Reste :** validation, puis code.
+
 ## 6. Suivi
 
 Mettre à jour cette colonne à la fin de chaque lot.
@@ -79,6 +81,6 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | L4 | **terminé le 7/12/2026 — en local + CI**, contre le faux SasPay ; **scénarios sandbox non validés** (clés I-10) ; reste aussi le domaine de staging (I-14 : `vinvest.win` fourni, sous-domaine staging à confirmer) |
 | L5 | **terminé le 7/12/2026 — en local + CI**, contre le faux SasPay et le faux relais ; **non validé en sandbox** (VPS, IP, clé `PAYOUT` : I-11) |
 | L6 | **terminé le 8/12/2026 — en local + CI** ; Envol `coming_soon` (E-10) |
-| L7 | à faire |
+| L7 | **docs rédigés le 11/12/2026, en attente de validation** (09 § 14, 10/* ×4, compléments 04/05/07/11/13/14) ; code non commencé |
 | L8 | à faire |
 | L9 | à faire |

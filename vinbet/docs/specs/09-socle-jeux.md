@@ -1,6 +1,6 @@
 # 09 — Socle des jeux
 
-> **Statut :** ✅ **validé par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 du § 12, sans modification) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
+> **Statut :** ✅ **§§ 1 à 13 validés par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 du § 12, sans modification) · ⏳ **§ 14 (jeux instantanés, L7) soumis le 11/12/2026, en attente de validation** (décisions J-1 à J-12) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
 > **Principe :** le serveur est la seule autorité. Un résultat dérive d'une **graine serveur engagée avant les mises** (son hash est publié d'avance, la graine est révélée après) : n'importe qui peut recalculer la manche. L'argent ne bouge que par `postEntry()` (doc 07), dans la **même transaction** que le changement d'état du pari.
 > **Portée :** ce doc fixe ce qui est **commun aux 5 jeux** (RNG, plafonds, cycle de vie d'un pari, règlement, vérification, tests). Les règles propres à chaque jeu sont dans `10-jeux/<slug>.md` (Envol : complète ; les 4 autres : avant L7).
 
@@ -150,3 +150,85 @@ Règles :
 - Ne jamais coder en dur une mise, un RTP, un plafond ou un nom de jeu (`games.config` et `games` sont la source).
 - Ne jamais réutiliser un `cursor` ni un `nonce` pour une graine.
 - Ne jamais appeler le réseau dans une transaction SQL.
+
+## 14. Jeux instantanés (compléments L7) — ⏳ soumis le 11/12/2026, en attente de validation
+
+> **Portée :** `coinflip`, `dice`, `wheel` (un pari = un résultat immédiat) et `mines` (plusieurs étapes). Précise le § 2 (« pour un jeu instantané, `context` = la graine client ») et les §§ 4, 5, 9 et 10. Règles propres à chaque jeu : [`10-jeux/<slug>.md`](10-jeux/00-index.md). Tout ce qui n'est pas dit ici suit les §§ 1 à 13.
+
+### 14.1 Paire de graines d'un joueur (pas de manche)
+- Un joueur a **une paire active** (table `game_seeds`, doc 04 § 2 septies) : `serverSeed` secrète, `commitment` = SHA-256 (affiché dans le jeu **avant** tout pari), `clientSeed` (16 caractères hexadécimaux tirés à la création, modifiable : `^[A-Za-z0-9_-]{1,32}$`), `nextNonce` (≥ 1). La paire est créée au premier pari ou au premier `GET /api/seeds/current`.
+- `serverSeed(userId, index)` = hex(HMAC-SHA256(clé = secret `GAME_SEED_KEY`, message = UTF-8 `"vinbet:v1:seed:<userId>:<index>"`)) : **dérivée, jamais écrite en base** avant sa révélation (une sauvegarde ou une lecture de la base ne permet de prédire aucun résultat). `index` ≥ 1, séquence par joueur ; `key_version` (colonne) prépare une rotation de la clé maître : une ancienne version reste en service tant qu'une graine qui en dérive n'est pas révélée.
+- **Révélation par rotation** : `POST /api/seeds/rotate` passe la paire active à `REVEALED` (la graine est alors lisible et stockée), en ouvre une nouvelle (`index + 1`, graine client reprise ou fournie, nonce 1). Refusée (`seed_in_use`) tant qu'un pari multi-étapes est ouvert. Aucune rotation automatique : le joueur décide (la page `/verifier` l'explique).
+- **Le nonce ne se réinitialise jamais** dans une paire, même si la graine client change : le couple (graine serveur, nonce) ne sert qu'**une fois** (sinon un joueur pourrait rejouer des résultats déjà vus). Unicité garantie par la base (`UNIQUE (seed_id, seed_nonce)`).
+
+### 14.2 Tirage (code partagé `packages/shared/src/games/draw.ts`)
+- `context = "<engine_type>:<clientSeed>"` (ex. `coinflip:3fa9…`), `nonce` = nonce du pari, `cursor` = n° du bloc consommé dans ce pari (0, 1, 2…) ; le bloc est celui du § 2, inchangé.
+- `drawInt(n)` (entier uniforme de `[0, n)`, 2 ≤ n ≤ 2³²) : `limit = 2⁵³ − (2⁵³ mod n)` ; lire `U` du bloc suivant ; si `U ≥ limit` (probabilité < 2⁻²⁰) le rejeter et lire le bloc suivant, sinon renvoyer `U mod n`. **Aucun biais, aucun flottant.**
+- Les blocs sont précalculés en lot (par moteur : 4, 8, 4 et 40) ; épuisement (jamais en pratique) → le pari échoue **sans effet** (500, rien d'écrit).
+- `resolve(config, params, draw)` est **pure et synchrone** (elle consomme `draw`) : le même code sert le Worker, les simulations (un PRNG rapide est injecté à la place de `draw`) et la page de vérification. Les vecteurs de test sont produits par un **script de référence indépendant** (Python, `hmac`/`hashlib`) et rejoués par TypeScript (`packages/shared/test-vectors/games.json`) : deux implémentations, mêmes résultats.
+
+### 14.3 Pari instantané : une seule transaction
+`POST /api/games/:slug/bets` (en-tête `Idempotency-Key` = UUID choisi par le client = `client_ref`) :
+
+1. session valide et joueur `ACTIVE` (relus dans la transaction) ;
+2. rejeu par `(user, client_ref)` → **le même résultat** (`idempotency_conflict` si mise ou paramètres diffèrent) ;
+3. jeu `live` ; `games.config` lue **dans** la transaction et validée (§ 14.4) ; bornes de mise (effective) et paramètres du jeu ;
+4. paire active verrouillée `FOR UPDATE` (créée si absente) : **les paris d'un même joueur sont sérialisés** ; `nonce = next_nonce`, puis `next_nonce + 1` ;
+5. graine dérivée, résultat calculé, paiement `W = ⌊S × m100 / 100⌋` ;
+6. `postEntry(betStakeEntry)` (`insufficient_funds` annule tout, **nonce compris**), `INSERT bets` (`PLACED`, config, graine client, nonce, paramètres, résultat) ;
+7. règlement par le **même `settleBet`** (variante transactionnelle `settleBetIn(tx, …)`) : `WON` (`bet_win` de `W`) ou `LOST` (aucune écriture) ;
+8. `COMMIT`, puis réponse. **Le résultat n'est jamais connu du client avant le `COMMIT`.**
+
+Précisions : `WON` signifie « **payé** » (`payout > 0`), **même si `W < S`** (ex. ×0,50) ; `cashed_m100` = multiplicateur appliqué ; une mise rendue (égalité) = `WON` à ×1,00. Aucun appel réseau dans la transaction (le HMAC est local). Aucun pari instantané ne reste `PLACED` après la réponse (sauf `mines`, § 14.5).
+
+### 14.4 Configuration, RTP exact et plafond de paiement
+- Mêmes clés que le § 3 (`minBet`, `maxBet`, `maxPayout`, `rtpBp`) + clés du moteur (fiches). `parseConfig` **calcule le RTP théorique exact** (rationnel, entiers) et refuse la configuration si `RTP exact > rtpBp` (une faute de frappe ne doit jamais désavantager la banque) ou `< rtpBp − tolérance` (50 pb ; 100 pb pour `mines`). Config invalide → jeu « indisponible » (§ 3).
+- **Mise maximale effective** = `min(maxBet, ⌊maxPayout × 100 / m100max⌋)`, `m100max` = plus grand multiplicateur atteignable **en un pari** (`mines` : au premier pas). Un pari au-dessus est refusé (`bet_out_of_range`) : **on ne tronque jamais un paiement**, donc le RTP reste exact. La valeur est publiée par `GET /api/games/:slug/rules`.
+- Le pari garde un **instantané** de la config (`bets.config`) : une modification de `games.config` s'applique au pari **suivant**, et un ancien pari reste vérifiable.
+
+### 14.5 Pari en plusieurs étapes (`mines`)
+- Le pari reste `PLACED` entre deux actions. **Un seul pari ouvert par joueur et par jeu** (`bet_in_progress`, index unique partiel). Chaque action verrouille le pari (`FOR UPDATE … WHERE status = 'PLACED'`), recalcule le résultat depuis la graine ; **rien du résultat n'est stocké ni renvoyé tant que le pari est ouvert** (seulement les cases déjà révélées, `bets.result`).
+- Un pari sans action depuis `openTtlMs` est réglé par le cron `*/5` (`runGameJobs`) : voir la fiche. Une maintenance (`games.status ≠ live`) n'interrompt pas un pari ouvert (§ 6).
+- Le plafond `maxPayout` arrête le jeu **avant** le pas qui le dépasserait (encaissement automatique au palier atteint) : arrêt légitime, RTP intact.
+
+### 14.6 Vérification
+Après rotation, `/verifier` (onglet « Mes parties ») recalcule **dans le navigateur** l'engagement puis, pour chaque pari de la paire, le résultat à partir de (graine serveur, graine client, nonce, jeu, paramètres, config du pari). Avant rotation, seul l'engagement est vérifiable (affiché dans le jeu). **Ce que ça prouve** : la graine serveur était fixée avant le pari et ne dépend ni de la mise ni du choix du joueur ; la graine client (choisie par le joueur) empêche la banque de précalculer une suite de résultats connue du joueur. **Ce que ça ne prouve pas** : que l'exploitant n'a pas choisi la clé maître à dessein ; borné par la mesure statistique du RTP (§ 9) et par la vérification de chaque pari après rotation.
+
+### 14.7 Rythme, abus et jeu responsable
+`BET_LIMITER` (par IP, 120 req/60 s, namespace `1008`) en plus de la sérialisation par paire ; **aucun pari automatique ni en série** (aucune route « N paris », aucun mode auto) ; historique personnel `GET /api/games/:slug/bets` (`no-store`) ; les limites de jeu du joueur relèvent du doc 15 (L8).
+
+### 14.8 Critères d'acceptation communs (→ tests)
+1. **Étant donné** les vecteurs du script de référence (graine, graine client, nonce), **alors** `commitment`, blocs, `drawInt` et résultats de chaque jeu sont identiques en TypeScript (Worker, navigateur) et en Python.
+2. **Étant donné** `n` quelconque et un `U` choisi aux bornes (`limit − 1`, `limit`, `2⁵³ − 1`), **alors** `drawInt(n)` est exact (valeur, rejet, bloc suivant) ; la distribution exacte de chaque jeu (énumération, rationnels) vaut la distribution annoncée.
+3. **Étant donné** un solde de 1 000 et une mise de 1 000, **alors** pari accepté, solde = `1 000 − 1 000 + W` ; une mise de 1 001 → `422 insufficient_funds`, aucun pari, aucune écriture, **`next_nonce` inchangé**.
+4. **Étant donné** la même `Idempotency-Key` rejouée ×5, **alors** un seul pari, un seul débit, même réponse ; autre mise ou autres paramètres avec la même clé → `409 idempotency_conflict`.
+5. **Étant donné** 20 paris simultanés d'un joueur (clés distinctes) sur un solde de 5 mises, **alors** aucun solde négatif, nonces distincts **sans trou**, `check:invariants` vert.
+6. **Étant donné** une mise < 250, > mise maximale effective, non entière, ou un paramètre invalide, **alors** `bet_out_of_range` / `validation_failed`, aucune écriture, nonce inchangé.
+7. **Étant donné** un jeu non `live`, un joueur non `ACTIVE`, une config invalide ou un `Origin` étranger, **alors** refus sans effet.
+8. **Étant donné** la simulation d'un million de paris par jeu, **alors** le RTP mesuré est à ±4 écarts-types du RTP exact (calculé par le test).
+9. **Étant donné** une paire active, **alors** aucune réponse, aucun log ni aucune ligne de base (hors `game_seeds` révélées) ne contient sa graine serveur ; `POST /api/seeds/rotate` la révèle une fois, et `/verifier` confirme engagement et résultats ; une graine modifiée d'un caractère → « non conforme ».
+10. **Étant donné** une rotation pendant un pari `mines` ouvert, **alors** `409 seed_in_use` ; **étant donné** un second pari ouvert, **alors** `409 bet_in_progress`.
+11. **Étant donné** un pari `WON`, **alors** `payout = ⌊stake × cashed_m100 / 100⌋` (invariant **I6c**, instantanés seulement) et I6b reste vert.
+
+### 14.9 Décisions à valider (communes)
+| N° | Proposition | Statut |
+|---|---|---|
+| J-1 | **Paire de graines par joueur** (engagement + graine client + nonce) pour les jeux instantanés ; pas de manche. | ⏳ |
+| J-2 | **Graine serveur dérivée** d'une clé maître (`GAME_SEED_KEY`, secret du Worker), jamais en base avant révélation. Nouveau secret à créer au déploiement : `<a-completer>`. | ⏳ |
+| J-3 | **Révélation par rotation** à la demande du joueur, jamais automatique ; refusée pendant un pari `mines` ouvert. | ⏳ |
+| J-4 | **Nonce jamais réinitialisé** ; graine client modifiable à tout moment. | ⏳ |
+| J-5 | **Résultat, règlement et écritures dans une transaction** ; réponse après `COMMIT` seulement. | ⏳ |
+| J-6 | **Mise maximale effective** (au lieu de tronquer un paiement) : le RTP reste exact. | ⏳ |
+| J-7 | **Tirage entier par rejet** (`drawInt`), contexte `<engine_type>:<graine client>` (précise le § 2). | ⏳ |
+| J-8 | **RTP exact calculé et contrôlé** à chaque lecture de la config (tolérance 50 pb, 100 pb pour `mines`). | ⏳ |
+| J-9 | **Mise 250 à 500 000 XOF** et **paiement maximal 5 000 000 XOF** pour les 4 jeux (G-1, G-2) ; **RTP visé 97 %** pour tous (valeur fournie pour Envol seulement : à confirmer pour les 4 autres). | ⏳ |
+| J-10 | **Aucun pari automatique ni en série** au MVP. | ⏳ |
+| J-11 | **Un pari instantané à la fois** par joueur (verrou de la paire) ; une seule partie `mines` ouverte à la fois. | ⏳ |
+| J-12 | Les 4 jeux **restent `coming_soon`** à la fin de L7 ; passage à `live` **jeu par jeu, sur accord explicite** (comme E-10), après recette. | ⏳ |
+
+### 14.10 Interdits
+- Ne jamais écrire une graine serveur en base, dans un log ou dans une réponse avant sa rotation ; ne jamais réutiliser un couple (graine serveur, nonce).
+- Ne jamais tronquer un paiement pour respecter `maxPayout` (refuser la mise) ; ne jamais coder en dur une mise, un RTP, une table de gains ou un nom de jeu.
+- Ne jamais renvoyer au client l'emplacement des pièges, ni aucun résultat futur, tant qu'un pari est ouvert.
+- Ne jamais régler un pari sans `settleBet`, ni écrire dans `ledger_*` hors `postEntry()`.
+- Ne jamais ajouter de mode « pari automatique » ou de série de paris sans validation du porteur du projet.

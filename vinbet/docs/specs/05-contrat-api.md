@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *validé le 8/12/2026*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *validé le 8/12/2026*) ; jeux instantanés L7 (§ 3 septies — ⏳ *soumis le 11/12/2026, en attente de validation*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -270,6 +270,56 @@ Publiques, **manches terminées seulement** (`ENDED`) ; sinon `404 round_not_fou
 
 Nouveaux codes d'erreur (§ 4) : `bet_out_of_range` (422), `round_closed` (409), `already_bet` (409), `too_late` (409), `game_unavailable` (409), `round_not_found` (404). Les erreurs de jeu en cours de partie voyagent dans les messages WebSocket (`bet_rejected`, `cashout_rejected`, `error`), avec les mêmes codes.
 
+## 3 septies. Jeux instantanés : Pile ou Face, Dés Duel, La Roue, Chasse au trésor (L7) — ⏳ soumis le 11/12/2026
+
+Règles : **doc 09 § 14** et fiches `10-jeux/<slug>.md`. Toutes ces routes : `no-store` (DF-32, **jamais** de cache, y compris sous `/api/games/…`), `X-Request-Id`, aucune donnée de solde. Les routes `/bets*` et `/api/seeds*` exigent une session `ACTIVE` (`401` / `403 profile_incomplete`) ; les écritures exigent l'`Origin` du site (`403 origin_forbidden`) et le limiteur `BET_LIMITER` (`429 rate_limited`). **Aucune route n'accepte** un identifiant de joueur, un résultat, un multiplicateur, un paiement ni un horodatage du client ; tout corps est un `v.strictObject`. Seuls les jeux `engine_type ∈ {coinflip, dice, wheel, mines}` répondent ici (autre moteur, jeu inconnu ou `hidden` : `404 not_found`, même réponse).
+
+### `GET /api/games/:slug/rules` (publique)
+Règles publiques et limites **effectives**, calculées par le serveur (le front n'en calcule aucune) :
+```jsonc
+{ "engineType": "wheel", "status": "live",
+  "limits": { "minBet": 250, "maxBet": 500000, "maxPayout": 5000000 },   // maxBet = mise maximale effective (doc 09 § 14.4)
+  "rtpBp": 9700,
+  "rules": { … } }
+// coinflip : { "winM100": 194 }              dice : { "winM100": 193, "tieM100": 100, "dice": 2, "faces": 6 }
+// wheel    : { "segments": [1000, 50, …], "table": [ { "m100": 0, "count": 18, "probabilityBp": 3600 }, … ] }
+// mines    : { "cells": 25, "columns": 5, "mineChoices": [1,3,5,10], "defaultMines": 3, "openTtlMs": 3600000,
+//              "table": { "3": [110,125,144,167,195, …], … }, "maxBet": { "3": 500000, … } }
+```
+Un jeu en `maintenance` répond (statut visible) ; une config invalide → `409 game_unavailable`.
+
+### `GET /api/seeds/current` · `PUT /api/seeds/client-seed` · `POST /api/seeds/rotate`
+La paire de graines du joueur (doc 09 § 14.1). Crée la paire à la première lecture.
+```jsonc
+// GET → 200
+{ "index": 3, "commitment": "4773…dfef", "clientSeed": "3fa9c1d27b40e865", "nextNonce": 12, "hasOpenBet": false }
+// PUT { "clientSeed": "ma-graine" } → 200 (même forme) ; hors ^[A-Za-z0-9_-]{1,32}$ → 400 validation_failed
+// POST rotate { "clientSeed"?: "…" } → 200
+{ "revealed": { "index": 3, "serverSeed": "0011…eeff", "commitment": "4773…dfef", "clientSeed": "…", "bets": 11 },
+  "current":  { "index": 4, "commitment": "…", "clientSeed": "…", "nextNonce": 1, "hasOpenBet": false } }
+```
+`POST rotate` : `409 seed_in_use` si une partie `mines` est ouverte. Idempotent par `Idempotency-Key` (un rejeu renvoie la même réponse sans nouvelle rotation). **La graine serveur de la paire active n'apparaît jamais** ; la graine révélée est celle de la paire précédente.
+
+### `POST /api/games/:slug/bets` (Pile ou Face, Dés Duel, La Roue : règlement immédiat)
+En-tête **obligatoire** `Idempotency-Key` (UUID = `client_ref`). Corps strict : `{ "stake": 1000 }` (Dés Duel, La Roue) · `{ "stake": 1000, "side": "pile" | "face" }` (Pile ou Face) · `{ "stake": 1000, "mines": 3 }` (Chasse au trésor : ouvre la partie, `201`). Entiers seulement. Réponses : `201` (neuf) · `200` (rejeu identique) · `409 idempotency_conflict` (même clé, contenu différent) · `422 bet_out_of_range` (`details: { min, max }` avec la mise maximale **effective**) · `422 insufficient_funds` · `409 game_unavailable` · `409 bet_in_progress` (partie ouverte) · `400 validation_failed`.
+```jsonc
+// Bet (jeu instantané terminé)
+{ "id": "…", "game": "des-duel", "status": "WON" | "LOST", "stake": 1000, "payout": 1930 | null, "m100": 193,
+  "params": { … }, "result": { … },              // forme propre au jeu (fiches § 4)
+  "seed": { "index": 3, "commitment": "…", "clientSeed": "…", "nonce": 12 }, "createdAt": "…" }
+```
+
+### Chasse au trésor : `GET /api/games/:slug/bets/open` · `POST …/bets/:id/reveal` · `POST …/bets/:id/cashout`
+- `GET …/bets/open` → `200 { "bet": OpenBet | null }`, `OpenBet = { id, status: "PLACED", stake, params: { mines }, state: { picks, currentM100, currentPayout, nextM100, canCashOut }, seed, createdAt }` — **aucune position de piège**.
+- `POST …/reveal` `{ "cell": 7 }` → `200 OpenBet` (case sûre) ou `200 Bet` final (`LOST` avec `result.mines`/`hit`, ou `WON` si encaissement automatique : plafond ou toutes cases sûres).
+- `POST …/cashout` (corps `{}`) → `200 Bet` final (`WON`). Erreurs : `404 bet_not_found` (inconnu ou d'un autre joueur, même réponse), `409 bet_closed` (partie déjà terminée par un autre moyen), `409 cashout_unavailable` (aucune case révélée), `422 validation_failed` (case hors grille, non entière).
+- Idempotence : révéler une case déjà révélée renvoie l'état courant ; encaisser une partie déjà encaissée renvoie le même résultat.
+
+### `GET /api/games/:slug/bets?limit=20`
+Mes derniers paris **terminés** sur ce jeu, du plus récent au plus ancien (`limit` de 1 à 50, défaut 20 ; curseur facultatif comme § 3 ter) : `{ items: Bet[], nextCursor }`. Chaque élément porte `seed.revealedSeed` (la graine serveur **si et seulement si** sa paire est `REVEALED`, sinon `null`) et `config` (l'instantané du pari, pour la vérification). Seuls les paris du joueur de la session.
+
+Nouveaux codes d'erreur (§ 4) : `bet_not_found` (404), `bet_closed` (409), `bet_in_progress` (409), `cashout_unavailable` (409), `seed_in_use` (409). Existants réutilisés : `bet_out_of_range`, `insufficient_funds`, `idempotency_conflict`, `game_unavailable`, `validation_failed`, `origin_forbidden`, `rate_limited`.
+
 ## 4. Nouveaux codes d'erreur (à ajouter à `packages/shared/src/errors.ts`)
 
 | Code | Statut | Message (français, affichable) |
@@ -309,6 +359,11 @@ Nouveaux codes d'erreur (§ 4) : `bet_out_of_range` (422), `round_closed` (409),
 | `too_late` | 409 | « Trop tard : la fusée s'est envolée. » *(L6)* |
 | `game_unavailable` | 409 | « Ce jeu est momentanément indisponible. » *(L6)* |
 | `round_not_found` | 404 | « Manche introuvable. » *(L6)* |
+| `bet_not_found` | 404 | « Partie introuvable. » *(L7)* |
+| `bet_closed` | 409 | « Cette partie est terminée. » *(L7)* |
+| `bet_in_progress` | 409 | « Vous avez une partie en cours dans ce jeu. Terminez-la d'abord. » *(L7)* |
+| `cashout_unavailable` | 409 | « Révélez au moins une case avant d'encaisser. » *(L7)* |
+| `seed_in_use` | 409 | « Terminez votre partie en cours avant de changer de graine. » *(L7)* |
 | `webhook_signature_invalid` | 401 | « Requête non authentifiée. » *(L4 ; webhook seulement)* |
 
 Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucun détail technique.
@@ -349,6 +404,10 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 30. *(L5)* **Étant donné** chaque réponse du § 3 quinquies, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni `saspay_payout_id`, ni `request_hash`, ni `reason`, ni `anomaly`, ni numéro en clair) et porte `X-Request-Id` et `no-store`.
 31. *(L5)* **Étant donné** un corps de `POST /api/withdrawals` ou `/otp` contenant `phone`, `beneficiary`, `msisdn` ou tout champ inconnu, **alors** `400 validation_failed` (aucun bénéficiaire n'est acceptable).
 32. *(L6)* **Étant donné** une ouverture de WebSocket avec une `Origin` étrangère, sans session, pour un jeu non `live` ou non `crash`, **alors** `403` / `401` / `409` sans mise à niveau ; une manche non terminée ou inconnue → `404 round_not_found` identique ; les réponses du § 3 sexies satisfont les schémas partagés et ne contiennent ni graine d'une manche en cours ni donnée de joueur.
+33. *(L7)* **Étant donné** chaque réponse du § 3 septies, **alors** elle satisfait les schémas partagés, ne contient que les champs documentés (ni graine serveur d'une paire active, ni position de piège d'une partie ouverte, ni `seed_id`, ni `key_version`, ni solde, ni donnée d'un autre joueur) et porte `X-Request-Id` et `no-store`, y compris `GET /api/games/:slug/rules` et `…/bets*`.
+34. *(L7)* **Étant donné** `POST …/bets` sans `Idempotency-Key`, avec une clé non UUID, un champ inconnu (`playerId`, `result`, `payout`, `m100`, `nonce`, `seed`), une mise `"1000"`, `1000.5`, `-1`, `0`, ou un `side`/`mines` invalide, **alors** `400 validation_failed` (la liste des champs, jamais la valeur reçue), aucune écriture, nonce inchangé ; sans session `401` ; sans `Origin` du site `403 origin_forbidden`.
+35. *(L7)* **Étant donné** un jeu `crash`, inconnu, `hidden` ou `../x` sur `/rules`, `/bets*`, **alors** `404 not_found` identique ; un jeu non `live` → `409 game_unavailable` sur `POST …/bets` mais `200` sur `/rules`.
+36. *(L7)* **Étant donné** deux joueurs, **alors** chacun ne lit que ses paris et sa paire ; un `:id` de partie de l'autre → `404 bet_not_found` identique à un id inconnu ; `GET /api/seeds/current` ne révèle jamais la graine active ; `POST /api/seeds/rotate` ne révèle que la précédente.
 
 ## 6. Interdits
 
@@ -358,3 +417,4 @@ Les messages ne confirment jamais l'existence d'un compte et ne contiennent aucu
 - Ne jamais accepter un champ non déclaré dans un schéma (`v.strictObject`).
 - *(L3)* Ne jamais accepter, dans une route de portefeuille, un identifiant d'utilisateur, de compte ou un montant venant du client pour **lire** un solde ; ne jamais renvoyer l'identifiant d'un compte du grand livre, les références internes (`ref_id`) ni la `note` d'un ajustement.
 - *(L4)* Ne jamais renvoyer l'identifiant SasPay, le corps d'un webhook, un OTP de paiement, ni accepter un montant, un numéro ou un utilisateur autrement que par le corps validé de `POST /api/deposits` (le numéro est toujours celui du compte).
+- *(L7)* Ne jamais accepter un résultat, un multiplicateur, un paiement, un nonce ou un identifiant de joueur venant du client ; ne jamais renvoyer la graine serveur d'une paire active ni la disposition d'une partie `mines` ouverte ; ne jamais mettre en cache `/rules` ni `/bets*` (la règle « catalogue seulement » du doc 11 § 5 s'applique : `NetworkOnly`).

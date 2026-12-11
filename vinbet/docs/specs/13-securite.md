@@ -1,6 +1,6 @@
 # 13 — Sécurité : exigences vérifiables
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale). **L7 : § V4 sexies ⏳ soumis le 11/12/2026, en attente de validation.**
 > **Principe :** chaque ligne est **testable**. `[x]` = déjà livré **et** couvert par un test (L0) ; `[ ]` = à livrer dans le lot indiqué. Référentiel : OWASP ASVS niveau 2 (chapitres retenus ci-dessous) et OWASP Top 10.
 
 ## 1. En-têtes HTTP exacts
@@ -108,6 +108,18 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 
 Ordre invariant : taille du corps → JSON → schéma Valibot strict → règles métier (`phone.ts`, doc 03) → quotas → effet. Toute valeur rejetée renvoie `validation_failed` avec la **liste des champs**, jamais la valeur reçue. Les identifiants d'URL sont des UUID validés avant toute requête SQL.
 
+### V4 sexies — Jeux instantanés (L7, ⏳ soumis le 11/12/2026)
+- [ ] (L7) Résultat, multiplicateur, paiement et nonce décidés **par le serveur** ; aucun champ de résultat, de paiement, de nonce, de joueur ni d'horodatage n'est accepté du client (`v.strictObject`, test avec chaque champ interdit).
+- [ ] (L7) **Graine serveur** : dérivée de `GAME_SEED_KEY` (HMAC), **jamais** en base, dans une réponse, un log ou le front avant la rotation ; test de balayage (réponses, `bets.result/config`, logs capturés) pour chaque jeu ; `GET /api/seeds/current` ne la révèle jamais ; la graine révélée est celle de la paire **précédente** seulement.
+- [ ] (L7) **Aucun biais ni rejeu** : `drawInt` par rejet (vecteurs aux bornes), `UNIQUE (seed_id, seed_nonce)`, `next_nonce` ne recule jamais (trigger) ; un joueur ne peut jamais revoir un résultat par un changement de graine client (le nonce ne se remet pas à 1).
+- [ ] (L7) **Placement atomique** : session, jeu `live`, config validée, verrou de la paire `FOR UPDATE`, mise (`bet_stake`), `INSERT bets`, règlement (`settleBet`) et `COMMIT` dans **une** transaction ; échec = rien d'écrit, nonce compris ; un pari instantané n'est jamais visible `PLACED` hors `mines` ; test de concurrence (20 paris simultanés) : aucun solde négatif, nonces sans trou, I6b et I6c verts.
+- [ ] (L7) **`Idempotency-Key` obligatoire** (UUID) ; rejeu = même résultat, contenu différent = `409 idempotency_conflict` ; double clic = un seul pari.
+- [ ] (L7) **Jamais de paiement tronqué** : mise maximale effective calculée côté serveur ; config dont le RTP exact dépasse `rtpBp` ou tombe sous la tolérance → jeu « indisponible » (jamais de valeur par défaut) ; plafond `maxPayout` de `mines` par encaissement automatique.
+- [ ] (L7) **Chasse au trésor** : disposition des pièges recalculée à chaque action, jamais stockée ni renvoyée tant que la partie est ouverte (test : balayage des réponses, du stockage et des logs) ; une action = un verrou de ligne ; révéler/encaisser en parallèle ne règle qu'une fois ; case validée (entier de `[0, cells−1]`) ; partie d'un autre joueur = `404 bet_not_found` (aucune fuite).
+- [ ] (L7) **Abus** : `BET_LIMITER` par IP, sérialisation par paire, une partie ouverte par joueur et par jeu, rotation refusée pendant une partie ; aucun pari automatique ni en série ; `Origin` vérifiée sur les écritures ; `no-store` sur `/rules`, `/bets*`, `/api/seeds*`.
+- [ ] (L7) **Journalisation** : `bet.large_win` (≥ 1 000 000 XOF), `bet.expired` (parties abandonnées), `seed.rotated` (joueur masqué) ; jamais de graine, de disposition, de numéro ni d'IP en clair.
+- [ ] (L7) **Secret `GAME_SEED_KEY`** (≥ 32 octets aléatoires) uniquement via `wrangler secret` / `.dev.vars` ; `.dev.vars.example` n'en contient qu'un exemple factice étiqueté ; sa perte rendrait impossibles la vérification des paires non révélées et le recalcul des parties `mines` ouvertes : **sauvegarde de la clé obligatoire avant la mise en production** (emplacement : `<a-completer>`, doc 14 § 10).
+
 ## 5. Quotas par route
 Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (délais progressifs par numéro et par IP, en base). Dépassement : `429` + `Retry-After`. Surveillance non bloquante du volume de SMS par pays et par jour (log `otp.volume`) ; canal d'alerte à définir (I-07).
 
@@ -121,6 +133,7 @@ Doc 05 § 1 (IP, binding Workers Rate Limiting) + doc 06 § 2 (délais progressi
 | `SASPAY_WEBHOOK_SECRET_PREVIOUS` *(optionnel)* | L4 | Worker | Posé pendant une rotation du secret de webhook (SasPay ne réaffiche jamais l'ancien) : accepté en plus du courant, **retiré** après la rotation |
 | `PAYOUT_ORDER_HMAC_KEY` | L5 | Worker **et** relais | Rotation coordonnée |
 | `SASPAY_PAYOUT_KEY` | L5 | **relais seul** (`/etc/vinbet/payout-relay.env`, `0600`) | À la demande |
+| `GAME_SEED_KEY` *(≥ 32 octets aléatoires)* | L7 | Worker (`wrangler secret`, `.dev.vars` en local) | **Pas de rotation sans versionner** (`game_seeds.key_version`) : une ancienne version reste nécessaire tant qu'une graine qui en dérive n'est pas révélée ; **à sauvegarder hors du Worker** avant la production |
 
 Règles : un secret **par environnement** ; jamais dans Git, les logs, les erreurs ni le front ; `.dev.vars` ignoré par Git ; `.dev.vars.example` ne contient que des valeurs factices explicitement étiquetées.
 

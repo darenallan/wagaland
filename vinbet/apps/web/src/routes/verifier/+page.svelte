@@ -10,6 +10,7 @@
   import { fr } from '#lib/i18n/fr.ts';
   import { isRoundId, parseManual, type ManualFields } from '#lib/verifier/input.ts';
   import { onMount } from 'svelte';
+  import MyBets from './MyBets.svelte';
 
   /**
    * Page publique « Vérifier une partie » (doc 11 § 2 sexies) : AUCUNE session requise, aucune donnée de joueur.
@@ -228,6 +229,8 @@
       </button>
     </form>
   </details>
+
+  <MyBets />
 
   <section aria-labelledby="recent-title">
     <h2 id="recent-title">{fr.verifier.recentTitle}</h2>

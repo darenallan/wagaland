@@ -43,18 +43,16 @@ export interface RequestOptions {
   readonly skipAuthRedirect?: boolean;
   /**
    * Mode de cache du navigateur. `no-store` par défaut (DF-32). Autre valeur acceptée UNIQUEMENT
-   * pour le catalogue public (`/api/games…`), qui ne contient aucune donnée personnelle.
+   * pour le catalogue public (`/api/games` et `/api/games/:slug`), qui ne contient aucune donnée personnelle.
    */
   readonly cache?: 'default' | 'no-store';
 }
 
-const CACHEABLE_PREFIX = '/api/games';
+/** Seuls `GET /api/games` et `GET /api/games/:slug` (un seul segment) sont cacheables (DF-32). */
+const CATALOG_PATH = /^\/api\/games(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
 
 function isCatalogPath(path: string): boolean {
-  return (
-    path === CACHEABLE_PREFIX ||
-    (path.startsWith(`${CACHEABLE_PREFIX}/`) && !path.includes('..') && !path.includes('?'))
-  );
+  return CATALOG_PATH.test(path);
 }
 
 function parseErrorBody(payload: unknown): ApiErrorBody['error'] | null {

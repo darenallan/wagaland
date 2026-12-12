@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { resolveEngine, type EngineLoader } from './index.ts';
 
 describe('resolveEngine', () => {
-  it('L6 : seul `crash` a un moteur ; tout autre engine_type reste sans moteur (« Bientôt disponible »)', () => {
-    expect(typeof resolveEngine('crash')).toBe('function');
-    for (const type of ['dice', 'wheel', 'coinflip', 'mines', 'bingo']) {
-      expect(resolveEngine(type)).toBeNull();
+  it('L6 et L7 : un moteur par engine_type connu ; tout autre reste sans moteur (« Bientôt disponible »)', () => {
+    for (const type of ['crash', 'dice', 'wheel', 'coinflip', 'mines']) {
+      expect(typeof resolveEngine(type), type).toBe('function');
+    }
+    for (const type of ['bingo', 'roulette', 'Crash', 'MINES']) {
+      expect(resolveEngine(type), type).toBeNull();
     }
   });
 

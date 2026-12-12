@@ -20,12 +20,22 @@ describe('cache du client API (DF-32)', () => {
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].cache).toBe('default');
   });
 
-  it.each(['/api/me', '/api/wallet', '/api/gamesx', '/api/games/../me', '/api/games/x?y=1'])(
-    'refuse le cache pour %s',
-    async (path) => {
-      const fetchMock = vi.fn();
-      await expect(apiRequest(path, { cache: 'default' }, fetchMock)).rejects.toThrow(RangeError);
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    '/api/me',
+    '/api/wallet',
+    '/api/gamesx',
+    '/api/games/../me',
+    '/api/games/x?y=1',
+    // L7 : règles, paris, parties ouvertes, graines et manches ne sont JAMAIS cacheables (correspondance exacte).
+    '/api/games/x/rules',
+    '/api/games/x/bets',
+    '/api/games/x/bets/open',
+    '/api/games/x/rounds',
+    '/api/games/x/rounds/y',
+    '/api/seeds/current',
+  ])('refuse le cache pour %s', async (path) => {
+    const fetchMock = vi.fn();
+    await expect(apiRequest(path, { cache: 'default' }, fetchMock)).rejects.toThrow(RangeError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

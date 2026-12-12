@@ -22,7 +22,12 @@ const baseShape = {
   maxPayout: int(1, 1_000_000_000_000),
   rtpBp: int(5_000, 9_990),
 };
-type Base = { minBet: number; maxBet: number; maxPayout: number; rtpBp: number };
+interface Base {
+  minBet: number;
+  maxBet: number;
+  maxPayout: number;
+  rtpBp: number;
+}
 const baseChecks = (c: Base): boolean => c.minBet <= c.maxBet && c.maxPayout >= c.maxBet;
 
 /** RTP exact dans `[rtpBp − tol, rtpBp]` : `num / den` en points de base. */

@@ -97,6 +97,7 @@ export const OpenBet = v.strictObject({
 export type OpenBet = v.InferOutput<typeof OpenBet>;
 
 export const OpenBetResponse = v.strictObject({ bet: v.nullable(OpenBet) });
+export type OpenBetResponse = v.InferOutput<typeof OpenBetResponse>;
 /** Réponse d'une action de partie : ouverte, ou terminée. */
 export const MinesActionResponse = v.union([OpenBet, Bet]);
 export type MinesActionResponse = v.InferOutput<typeof MinesActionResponse>;
@@ -112,3 +113,34 @@ export const Rules = v.strictObject({
   rules: json,
 });
 export type Rules = v.InferOutput<typeof Rules>;
+
+// --- Règles propres à chaque moteur (`Rules.rules`, doc 05 § 3 septies) --------------------------------------
+
+export const CoinflipRules = v.strictObject({ winM100: int });
+export const DiceRules = v.strictObject({
+  winM100: int,
+  tieM100: int,
+  dice: v.pipe(int, v.minValue(1)),
+  faces: v.pipe(int, v.minValue(2)),
+});
+export const WheelRules = v.strictObject({
+  segments: v.array(int),
+  table: v.array(
+    v.strictObject({ m100: int, count: v.pipe(int, v.minValue(1)), probabilityBp: int }),
+  ),
+});
+export const MinesRules = v.strictObject({
+  cells: v.pipe(int, v.minValue(1)),
+  columns: v.pipe(int, v.minValue(1)),
+  mineChoices: v.array(v.pipe(int, v.minValue(1))),
+  defaultMines: v.pipe(int, v.minValue(1)),
+  openTtlMs: v.pipe(int, v.minValue(1)),
+  /** Multiplicateurs (centièmes) par palier, clé = nombre de pièges. */
+  table: v.record(v.string(), v.array(int)),
+  /** Mise maximale effective, clé = nombre de pièges. */
+  maxBet: v.record(v.string(), int),
+});
+export type CoinflipRules = v.InferOutput<typeof CoinflipRules>;
+export type DiceRules = v.InferOutput<typeof DiceRules>;
+export type WheelRules = v.InferOutput<typeof WheelRules>;
+export type MinesRules = v.InferOutput<typeof MinesRules>;

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   instantPayout,
   minesM100,
+  verifyInstantBet,
   minesState,
   parseMinesConfig,
   type MinesConfig,
@@ -260,6 +261,43 @@ describe('Chasse au trésor : partie', () => {
       expect(v.parse(Bet, await res.json()).status).toBe('WON');
     } finally {
       await withGamesSql((sql) => setGame(sql, GAMES.mines, { status: 'live' }));
+    }
+  });
+});
+
+describe('Chasse au trésor : vérification', () => {
+  it('après rotation, parties encaissée, perdue et remboursée se vérifient avec le code partagé', async () => {
+    const p = await player(BF_PHONE, 100_000);
+    const won = await openBet(p, 2000, 3);
+    const w = await layout(p, won);
+    for (const cell of w.safe.slice(0, 2)) await reveal(p, won.id, cell);
+    await cashout(p, won.id);
+    const lost = await openBet(p, 2000, 5);
+    const l = await layout(p, lost);
+    await reveal(p, lost.id, l.mines[0] ?? 0);
+    // Partie vide abandonnée : remboursée par le cron.
+    const empty = await openBet(p, 2000, 1);
+    await age(empty.id, 2);
+    await withGamesSql((sql) =>
+      settleStaleOpenBets(sql, env as unknown as Env, createLogger('error')),
+    );
+
+    const before = v.parse(BetList, await (await read(p, `/api/games/${GAMES.mines}/bets`)).json());
+    expect(before.items).toHaveLength(3);
+    expect(await verifyInstantBet('mines', before.items[0] as never)).toEqual({
+      state: 'unrevealed',
+    });
+
+    expect((await act(p, '/api/seeds/rotate', {})).status).toBe(200);
+    const after = v.parse(BetList, await (await read(p, `/api/games/${GAMES.mines}/bets`)).json());
+    expect(after.items.map((b) => b.status).sort()).toEqual(['LOST', 'REFUNDED', 'WON']);
+    for (const b of after.items) {
+      expect(await verifyInstantBet('mines', b), b.status).toEqual({
+        state: 'checked',
+        commitmentOk: true,
+        resultOk: true,
+        paymentOk: true,
+      });
     }
   });
 });

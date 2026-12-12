@@ -8,3 +8,4 @@ export * from './coinflip.ts';
 export * from './dice.ts';
 export * from './wheel.ts';
 export * from './mines.ts';
+export * from './verify-instant.ts';

@@ -1,0 +1,37 @@
+{
+  "_comment": "Vecteurs de signature des ordres de payout (doc 08 § 21). Partagés TypeScript (Worker) et Go (relais). Clé FACTICE.",
+  "key": "test-payout-order-key-0123456789abcdef-NOT-A-SECRET",
+  "valid": [
+    {
+      "timestamp": "1780000000",
+      "body": "{\"orderId\":\"6f1c2b9e-4d3a-4b8e-9c1d-2a3b4c5d6e7f\",\"country\":\"BF\",\"network\":\"orange_bf\",\"msisdn\":\"+22670123456\",\"amount\":5000,\"currency\":\"XOF\",\"issuedAt\":1780000000,\"expiresAt\":1780000120}",
+      "signature": "65334384f92984e4d839a8d0454ea8e075a088876bf35bc08111cfe819db8c9b"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "corps modifié",
+      "timestamp": "1780000000",
+      "body": "{\"orderId\":\"6f1c2b9e-4d3a-4b8e-9c1d-2a3b4c5d6e7f\",\"country\":\"BF\",\"network\":\"orange_bf\",\"msisdn\":\"+22670123456\",\"amount\":50000,\"currency\":\"XOF\",\"issuedAt\":1780000000,\"expiresAt\":1780000120}",
+      "signature": "65334384f92984e4d839a8d0454ea8e075a088876bf35bc08111cfe819db8c9b"
+    },
+    {
+      "name": "horodatage modifié",
+      "timestamp": "1780000001",
+      "body": "{\"orderId\":\"6f1c2b9e-4d3a-4b8e-9c1d-2a3b4c5d6e7f\",\"country\":\"BF\",\"network\":\"orange_bf\",\"msisdn\":\"+22670123456\",\"amount\":5000,\"currency\":\"XOF\",\"issuedAt\":1780000000,\"expiresAt\":1780000120}",
+      "signature": "65334384f92984e4d839a8d0454ea8e075a088876bf35bc08111cfe819db8c9b"
+    },
+    {
+      "name": "autre clé",
+      "timestamp": "1780000000",
+      "body": "{\"orderId\":\"6f1c2b9e-4d3a-4b8e-9c1d-2a3b4c5d6e7f\",\"country\":\"BF\",\"network\":\"orange_bf\",\"msisdn\":\"+22670123456\",\"amount\":5000,\"currency\":\"XOF\",\"issuedAt\":1780000000,\"expiresAt\":1780000120}",
+      "signature": "391ee2dfa7b6794e86926ff767ad40ea755d23951ec86a9b84c113c15dfdd0d1"
+    },
+    {
+      "name": "signature tronquée",
+      "timestamp": "1780000000",
+      "body": "{\"orderId\":\"6f1c2b9e-4d3a-4b8e-9c1d-2a3b4c5d6e7f\",\"country\":\"BF\",\"network\":\"orange_bf\",\"msisdn\":\"+22670123456\",\"amount\":5000,\"currency\":\"XOF\",\"issuedAt\":1780000000,\"expiresAt\":1780000120}",
+      "signature": "65334384f92984e4d839a8d0454ea8e075a088876bf35bc08111cfe819db8c"
+    }
+  ]
+}

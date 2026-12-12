@@ -1,0 +1,9 @@
+{
+  "name": "@vinbet/scripts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "postgres": "^4.2.0"
+  }
+}

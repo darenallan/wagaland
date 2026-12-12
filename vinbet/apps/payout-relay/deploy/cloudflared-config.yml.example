@@ -1,0 +1,9 @@
+# Modèle de configuration cloudflared (tunnel SORTANT : le VPS n'ouvre aucun port entrant).
+# Protéger payout-relay.<domaine> par une application Cloudflare Access, politique « Service Auth ».
+# Placeholders : <a-completer> (doc 14 § 10, I-01 et I-11).
+tunnel: vinbet-payout-relay
+credentials-file: /etc/cloudflared/<a-completer>.json
+ingress:
+  - hostname: payout-relay.<a-completer>
+    service: http://127.0.0.1:8080
+  - service: http_status:404

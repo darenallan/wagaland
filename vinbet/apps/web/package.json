@@ -1,0 +1,33 @@
+{
+  "name": "@vinbet/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "sync:kit": "svelte-kit sync",
+    "sync:brand": "node scripts/sync-brand.mjs",
+    "dev": "npm run sync:brand && vite dev --port 5173 --strictPort",
+    "build": "npm run sync:brand && vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "test:e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@vinbet/shared": "*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.5.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "postgres": "^4.2.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

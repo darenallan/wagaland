@@ -1,0 +1,17 @@
+# Secrets FACTICES pour le développement local. Copier vers .dev.vars (ignoré par Git).
+# Aucune valeur réelle ici ; chaque environnement a ses propres secrets (doc 14 § 4).
+# Poivre des codes OTP et des IP hachées : ≥ 32 caractères. Générer le vôtre : openssl rand -base64 48
+OTP_PEPPER=local-dev-pepper-not-a-secret-0123456789abcdef
+# SasPay (L4) : clés FACTICES, acceptées uniquement par le faux SasPay local (tools/fake-saspay, port 8788).
+# Le vrai sandbox exige les clés sk_test_… et le secret de webhook du tableau de bord SasPay (doc 14 § 10, I-10).
+SASPAY_PAYIN_KEY=sk_test_fake_local_only
+SASPAY_WEBHOOK_SECRET=whsec_fake_local_only
+# Retraits (L5) : clé HMAC des ordres de payout (≥ 32 caractères) partagée avec le faux relais local, et jeton Cloudflare Access factice.
+# La clé SasPay PAYOUT n'existe JAMAIS dans le Worker : seul le relais la détient (doc 08 § 21).
+PAYOUT_ORDER_HMAC_KEY=dev-payout-order-key-local-only-0123456789abcdef
+PAYOUT_RELAY_ACCESS_CLIENT_ID=local-access-client-id
+PAYOUT_RELAY_ACCESS_CLIENT_SECRET=local-access-client-secret
+# Jeux instantanés (L7) : clé maître FACTICE (≥ 32 caractères) dont dérivent les graines serveur des joueurs.
+# En production : `wrangler secret put GAME_SEED_KEY` (valeur et sauvegarde : <a-completer>, doc 14 § 4). La perdre rend les paris
+# non vérifiables ; la changer sans versionner (key_version) invalide les graines déjà dérivées.
+GAME_SEED_KEY=local-dev-game-seed-key-not-a-secret-0123456789abcdef

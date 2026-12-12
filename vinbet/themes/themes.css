@@ -1,0 +1,64 @@
+/* VinBet : tokens de thème. Deux thèmes testés en A/B :
+   - "encre"  : thème actuel (Encre Marine, Ivoire Sable, Signal Citron), contrôle de l'expérience
+   - "indigo" : piste C (Indigo Nuit, Lavande Brume, Corail Vif)
+   Le thème est porté par l'attribut <html data-theme="...">. Aucune couleur n'est écrite en dur ailleurs. */
+:root,
+[data-theme="encre"] {
+  --vb-bg: #0E1B2C;
+  --vb-text: #F4EFE6;
+  --vb-muted: #9AA7B8;
+  --vb-surface: #16283D;
+  --vb-border: #2A4260;
+  --vb-accent: #C8F53C;
+  --vb-on-accent: #0E1B2C;
+  --vb-accent-hover: #D6FA63;
+  --vb-accent-active: #B2DB2B;
+  --vb-danger: #FF8A7A;
+  --vb-focus: #F4EFE6;
+  --vb-cta-border: transparent;           /* bordure du CTA : 2 px sur surface claire */
+  --vb-field: var(--vb-muted);            /* bord des champs de formulaire (≥ 3 : 1) */
+  --vb-logo-dot: var(--vb-accent);        /* point du logo : = texte sur surface claire */
+}
+[data-theme="indigo"] {
+  --vb-bg: #17163A;
+  --vb-text: #ECEAF8;
+  --vb-muted: #A9A6CC;
+  --vb-surface: #211F4D;
+  --vb-border: #3A3772;
+  --vb-accent: #FF6F59;
+  --vb-on-accent: #17163A;
+  --vb-accent-hover: #FF8570;
+  --vb-accent-active: #E85A44;
+  --vb-danger: #FF9FB0;      /* distinct du corail : toujours accompagné d'une icône et d'un texte */
+  --vb-focus: #ECEAF8;
+}
+
+/* Base commune aux deux thèmes */
+body { background: var(--vb-bg); color: var(--vb-text); }
+.vb-muted { color: var(--vb-muted); }
+.vb-surface { background: var(--vb-surface); border: 1px solid var(--vb-border); }
+.vb-error { color: var(--vb-danger); }
+:focus-visible { outline: 2px solid var(--vb-focus); outline-offset: 2px; }
+
+/* Bouton d'action principal : un seul par écran */
+.vb-btn { font: inherit; font-weight: 700; min-height: 48px; padding: 0 24px; border-radius: 12px; cursor: pointer; }
+.vb-btn--primary { background: var(--vb-accent); color: var(--vb-on-accent); border: 2px solid var(--vb-cta-border); }
+.vb-btn--primary:hover { background: var(--vb-accent-hover); }
+.vb-btn--primary:active { background: var(--vb-accent-active); }
+.vb-btn--primary:disabled { background: var(--vb-border); color: var(--vb-muted); cursor: not-allowed; }
+.vb-btn--ghost { background: transparent; color: var(--vb-text); border: 1.5px solid var(--vb-text); }
+
+/* Formulaires, notices, tableaux et texte long (caisse, légal) : valables sur les deux surfaces */
+.vb-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.vb-help { color: var(--vb-muted); font-size: 14px; margin-top: 6px; }
+.vb-input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; font: inherit; font-size: 18px; color: var(--vb-text);
+  background: var(--vb-surface); border: 1.5px solid var(--vb-field); border-radius: 10px; }
+.vb-input[aria-invalid="true"] { border: 2px solid var(--vb-danger); }
+.vb-choice { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 14px; border: 1.5px solid var(--vb-field); border-radius: 10px; background: var(--vb-surface); cursor: pointer; }
+.vb-choice:has(input:checked) { border-color: var(--vb-text); box-shadow: inset 0 0 0 1px var(--vb-text); }
+.vb-notice { border: 1.5px solid var(--vb-text); border-radius: 12px; padding: 16px; }
+.vb-table { border-collapse: collapse; width: 100%; } .vb-table th, .vb-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--vb-border); }
+.vb-prose { max-width: 68ch; font-size: 18px; line-height: 1.65; }
+.vb-prose h2 { font-size: 24px; line-height: 1.25; margin: 40px 0 12px; }
+.vb-prose a { color: var(--vb-text); text-decoration: underline; text-underline-offset: 3px; }
+.vb-link { color: var(--vb-text); text-decoration: underline; text-underline-offset: 3px; }

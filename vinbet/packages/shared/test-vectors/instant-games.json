@@ -1,0 +1,461 @@
+{
+  "description": "Vecteurs des jeux instantan\u00e9s (doc 09 \u00a7 14) produits par tools/scripts/games-reference.py (Python, hmac/hashlib)",
+  "serverSeed": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+  "commitment": "4773d12e2371bb935b9a0f5439b4a1c3ad3f2414b86980f8418d1cfabdfadfef",
+  "clientSeed": "3fa9c1d27b40e865",
+  "masterKey": "test-game-seed-key-0123456789abcdef-NOT-A-SECRET",
+  "userId": "0b5c1f0e-6d3a-4f4e-9a52-3c1d2f7a9b10",
+  "derivedSeeds": [
+    {
+      "index": 1,
+      "serverSeed": "8974f6d1dc1b1cd2c3ce5186941e9f11a8ac0932cf00750cb7ff59e2c6693fe8"
+    },
+    {
+      "index": 2,
+      "serverSeed": "01f2b0c1b34523f319d03e6774f102dbacfa260e302649c47f4c86ad53e5a857"
+    },
+    {
+      "index": 3,
+      "serverSeed": "e9b40e82367c7b5a6d36399ee2a38ce17497bcc54aa4c6110891d6b10cfd2a58"
+    }
+  ],
+  "blocks": [
+    {
+      "engine": "coinflip",
+      "nonce": 1,
+      "cursor": 0,
+      "u": "7959378561965490"
+    },
+    {
+      "engine": "coinflip",
+      "nonce": 1,
+      "cursor": 1,
+      "u": "5901914818654510"
+    },
+    {
+      "engine": "coinflip",
+      "nonce": 2,
+      "cursor": 0,
+      "u": "5047278153717712"
+    },
+    {
+      "engine": "coinflip",
+      "nonce": 2,
+      "cursor": 1,
+      "u": "5816805658091186"
+    }
+  ],
+  "configs": {
+    "coinflip": {
+      "minBet": 250,
+      "maxBet": 500000,
+      "maxPayout": 5000000,
+      "rtpBp": 9700,
+      "winM100": 194
+    },
+    "dice": {
+      "minBet": 250,
+      "maxBet": 500000,
+      "maxPayout": 5000000,
+      "rtpBp": 9700,
+      "winM100": 193,
+      "tieM100": 100
+    },
+    "wheel": {
+      "minBet": 250,
+      "maxBet": 500000,
+      "maxPayout": 5000000,
+      "rtpBp": 9700,
+      "segments": [
+        1000, 50, 0, 150, 0, 100, 200, 0, 50, 100, 0, 50, 300, 0, 100, 150, 100, 50, 0, 200, 0, 50,
+        0, 50, 0, 500, 50, 0, 150, 50, 0, 200, 50, 100, 0, 100, 0, 300, 100, 0, 100, 0, 150, 0, 50,
+        0, 50, 100, 0, 100
+      ]
+    },
+    "mines": {
+      "minBet": 250,
+      "maxBet": 500000,
+      "maxPayout": 5000000,
+      "rtpBp": 9700,
+      "cells": 25,
+      "columns": 5,
+      "mineChoices": [1, 3, 5, 10],
+      "defaultMines": 3,
+      "openTtlMs": 3600000
+    }
+  },
+  "coinflip": [
+    {
+      "nonce": 1,
+      "side": "pile",
+      "result": {
+        "side": "pile"
+      },
+      "m100": 194
+    },
+    {
+      "nonce": 2,
+      "side": "pile",
+      "result": {
+        "side": "pile"
+      },
+      "m100": 194
+    },
+    {
+      "nonce": 3,
+      "side": "pile",
+      "result": {
+        "side": "pile"
+      },
+      "m100": 194
+    },
+    {
+      "nonce": 4,
+      "side": "pile",
+      "result": {
+        "side": "pile"
+      },
+      "m100": 194
+    },
+    {
+      "nonce": 5,
+      "side": "pile",
+      "result": {
+        "side": "pile"
+      },
+      "m100": 194
+    },
+    {
+      "nonce": 6,
+      "side": "pile",
+      "result": {
+        "side": "face"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 7,
+      "side": "pile",
+      "result": {
+        "side": "face"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 8,
+      "side": "pile",
+      "result": {
+        "side": "face"
+      },
+      "m100": 0
+    }
+  ],
+  "dice": [
+    {
+      "nonce": 1,
+      "result": {
+        "player": [3, 4],
+        "bank": [3, 5],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 2,
+      "result": {
+        "player": [1, 2],
+        "bank": [6, 2],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 3,
+      "result": {
+        "player": [6, 1],
+        "bank": [6, 2],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 4,
+      "result": {
+        "player": [6, 5],
+        "bank": [5, 6],
+        "outcome": "tie"
+      },
+      "m100": 100
+    },
+    {
+      "nonce": 5,
+      "result": {
+        "player": [3, 3],
+        "bank": [6, 6],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 6,
+      "result": {
+        "player": [4, 5],
+        "bank": [6, 3],
+        "outcome": "tie"
+      },
+      "m100": 100
+    },
+    {
+      "nonce": 7,
+      "result": {
+        "player": [1, 2],
+        "bank": [6, 5],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 8,
+      "result": {
+        "player": [1, 5],
+        "bank": [2, 4],
+        "outcome": "tie"
+      },
+      "m100": 100
+    },
+    {
+      "nonce": 9,
+      "result": {
+        "player": [4, 2],
+        "bank": [2, 1],
+        "outcome": "win"
+      },
+      "m100": 193
+    },
+    {
+      "nonce": 10,
+      "result": {
+        "player": [5, 2],
+        "bank": [1, 4],
+        "outcome": "win"
+      },
+      "m100": 193
+    },
+    {
+      "nonce": 11,
+      "result": {
+        "player": [1, 1],
+        "bank": [1, 4],
+        "outcome": "lose"
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 12,
+      "result": {
+        "player": [4, 5],
+        "bank": [5, 5],
+        "outcome": "lose"
+      },
+      "m100": 0
+    }
+  ],
+  "wheel": [
+    {
+      "nonce": 1,
+      "result": {
+        "index": 17,
+        "m100": 50
+      },
+      "m100": 50
+    },
+    {
+      "nonce": 2,
+      "result": {
+        "index": 49,
+        "m100": 100
+      },
+      "m100": 100
+    },
+    {
+      "nonce": 3,
+      "result": {
+        "index": 2,
+        "m100": 0
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 4,
+      "result": {
+        "index": 48,
+        "m100": 0
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 5,
+      "result": {
+        "index": 18,
+        "m100": 0
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 6,
+      "result": {
+        "index": 48,
+        "m100": 0
+      },
+      "m100": 0
+    },
+    {
+      "nonce": 7,
+      "result": {
+        "index": 28,
+        "m100": 150
+      },
+      "m100": 150
+    },
+    {
+      "nonce": 8,
+      "result": {
+        "index": 28,
+        "m100": 150
+      },
+      "m100": 150
+    },
+    {
+      "nonce": 9,
+      "result": {
+        "index": 46,
+        "m100": 50
+      },
+      "m100": 50
+    },
+    {
+      "nonce": 10,
+      "result": {
+        "index": 28,
+        "m100": 150
+      },
+      "m100": 150
+    },
+    {
+      "nonce": 11,
+      "result": {
+        "index": 17,
+        "m100": 50
+      },
+      "m100": 50
+    },
+    {
+      "nonce": 12,
+      "result": {
+        "index": 10,
+        "m100": 0
+      },
+      "m100": 0
+    }
+  ],
+  "mines": [
+    {
+      "nonce": 1,
+      "mines": 1,
+      "layout": [8]
+    },
+    {
+      "nonce": 1,
+      "mines": 3,
+      "layout": [8, 3, 22]
+    },
+    {
+      "nonce": 1,
+      "mines": 5,
+      "layout": [8, 3, 22, 6, 0]
+    },
+    {
+      "nonce": 1,
+      "mines": 10,
+      "layout": [8, 3, 22, 6, 0, 15, 17, 24, 14, 16]
+    },
+    {
+      "nonce": 2,
+      "mines": 1,
+      "layout": [14]
+    },
+    {
+      "nonce": 2,
+      "mines": 3,
+      "layout": [14, 13, 20]
+    },
+    {
+      "nonce": 2,
+      "mines": 5,
+      "layout": [14, 13, 20, 1, 19]
+    },
+    {
+      "nonce": 2,
+      "mines": 10,
+      "layout": [14, 13, 20, 1, 19, 15, 24, 8, 6, 11]
+    },
+    {
+      "nonce": 3,
+      "mines": 1,
+      "layout": [17]
+    },
+    {
+      "nonce": 3,
+      "mines": 3,
+      "layout": [17, 24, 10]
+    },
+    {
+      "nonce": 3,
+      "mines": 5,
+      "layout": [17, 24, 10, 8, 11]
+    },
+    {
+      "nonce": 3,
+      "mines": 10,
+      "layout": [17, 24, 10, 8, 11, 6, 1, 4, 9, 22]
+    },
+    {
+      "nonce": 4,
+      "mines": 1,
+      "layout": [7]
+    },
+    {
+      "nonce": 4,
+      "mines": 3,
+      "layout": [7, 12, 24]
+    },
+    {
+      "nonce": 4,
+      "mines": 5,
+      "layout": [7, 12, 24, 13, 18]
+    },
+    {
+      "nonce": 4,
+      "mines": 10,
+      "layout": [7, 12, 24, 13, 18, 15, 0, 4, 14, 21]
+    }
+  ],
+  "minesTable": {
+    "1": [
+      101, 105, 110, 115, 121, 127, 134, 142, 151, 161, 173, 186, 202, 220, 242, 269, 303, 346, 404,
+      485, 606, 808, 1212, 2425
+    ],
+    "3": [
+      110, 125, 144, 167, 195, 230, 273, 328, 398, 490, 612, 780, 1014, 1352, 1859, 2655, 3983,
+      6374, 11155, 22310, 55775, 223100
+    ],
+    "5": [
+      121, 153, 195, 253, 332, 443, 601, 832, 1179, 1716, 2574, 4004, 6507, 11155, 20450, 40901,
+      92028, 245410, 858935, 5153610
+    ],
+    "10": [
+      161, 277, 490, 898, 1716, 3432, 7245, 16303, 39594, 105584, 316752, 1108635, 4804086,
+      28824520, 317069720
+    ]
+  }
+}

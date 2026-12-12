@@ -1,0 +1,21 @@
+node_modules/
+.env
+.dev.vars
+.wrangler/
+.svelte-kit/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+.pgdata/
+*.log
+# Les builds du relais Go ne se versionnent pas
+apps/payout-relay/payout-relay
+!brand/logo/dist/
+
+# Copies générées par apps/web/scripts/sync-brand.mjs
+apps/web/static/themes/
+apps/web/static/icons/
+apps/web/static/favicon.ico
+apps/web/src/lib/assets/wordmark.svg

@@ -1,0 +1,118 @@
+{
+  // Configuration du Worker (doc 14 § 3). Les bindings s'ajoutent lot par lot.
+  // ATTENTION : dans Wrangler, les bindings ne sont PAS hérités par env.staging / env.production.
+  "name": "vinbet",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "placement": { "mode": "smart" },
+
+  // PWA servie par le même Worker. Le Worker passe en premier sur /api/* ET sur les pages HTML
+  // (attribution du thème A/B côté serveur, DF-34) ; les fichiers fingerprintés sont servis
+  // directement par la plateforme, sans invoquer le Worker.
+  "assets": {
+    "directory": "../web/build",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/*",
+      "!/_app/*",
+      "!/icons/*",
+      "!/themes/*",
+      "!/manifest.webmanifest",
+      "!/favicon.ico",
+      "!/robots.txt",
+    ],
+  },
+
+  // L0
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000", // ignoré en local : <a-completer> (I-04)
+      "localConnectionString": "postgres://vinbet:vinbet@localhost:5432/vinbet?sslmode=disable",
+    },
+  ],
+
+  // Limitation de débit de /api/health (par IP) : protège la base d'un sondage abusif.
+  "ratelimits": [
+    { "name": "HEALTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    // L1 : routes d'authentification sensibles (otp/start, otp/verify, PATCH /me, logout), par IP.
+    { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    // L1 : lectures d'authentification (GET /me, preselect), par IP.
+    { "name": "READ_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+    // L4 : webhooks SasPay (authentifiés par signature), par IP.
+    { "name": "WEBHOOK_LIMITER", "namespace_id": "1004", "simple": { "limit": 600, "period": 60 } },
+    // L4 : créations et rafraîchissements de dépôts (indépendants de l'authentification), par IP.
+    { "name": "DEPOSIT_LIMITER", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } },
+    // L5 : routes de retrait (OTP de retrait, création, lecture, annulation), par IP.
+    {
+      "name": "WITHDRAWAL_LIMITER",
+      "namespace_id": "1006",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    // L6 : ouvertures de WebSocket des jeux, par IP.
+    { "name": "GAME_LIMITER", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
+    // L7 : paris des jeux instantanés (placement, révélation, encaissement) et rotation de graine, par IP.
+    { "name": "BET_LIMITER", "namespace_id": "1008", "simple": { "limit": 120, "period": 60 } },
+  ],
+
+  // L6 : salle d'Envol (une instance par jeu, nommée `<slug>:main`). Durable Object à stockage SQLite (API Hibernation).
+  "durable_objects": { "bindings": [{ "name": "CRASH_ROOM", "class_name": "CrashRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CrashRoom"] }],
+
+  // L4 : file des webhooks SasPay (producteur : POST /api/webhooks/saspay ; consommateur : ce Worker).
+  "queues": {
+    "producers": [
+      { "binding": "WEBHOOK_QUEUE", "queue": "vinbet-saspay-webhooks" },
+      // L5 : ordres de payout (producteur : création/approbation d'un retrait et cron ; consommateur : ce Worker).
+      { "binding": "PAYOUT_QUEUE", "queue": "vinbet-payout-orders" },
+    ],
+    "consumers": [
+      {
+        "queue": "vinbet-saspay-webhooks",
+        "max_batch_size": 10,
+        "max_retries": 10,
+        "dead_letter_queue": "vinbet-dlq",
+      },
+      // L5 : 6 nouvelles tentatives (10, 30, 120, 300, 600, 1800 s, gérées par le consommateur) puis UNKNOWN en base.
+      {
+        "queue": "vinbet-payout-orders",
+        "max_batch_size": 5,
+        "max_retries": 6,
+        "dead_letter_queue": "vinbet-dlq",
+      },
+    ],
+  },
+
+  // L0 : santé (5 min) ; L4 : + réconciliation des dépôts ; L5 : + envoi/vérification des retraits ; L6 : + règlement de rattrapage des paris. L1 : purge (horaire) ; L4 : + webhook_events.
+  // L4 : rapprochement quotidien avec SasPay + invariants du grand livre (03:00 UTC) ; L5 : + payouts.
+  "triggers": { "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"] },
+
+  "vars": {
+    "APP_ENV": "local",
+    "APP_ORIGIN": "http://localhost:5173",
+    "LOG_LEVEL": "debug",
+    "APP_VERSION": "dev",
+    "THEME_AB": "on",
+    // `fake` n'est accepté QUE si APP_ENV=local (la requête échoue sinon). Le SMS réel arrive avec I-08.
+    "SMS_PROVIDER": "fake",
+    // `fake` n'est accepté QUE si APP_ENV=local ; en staging/production : "cloudflare" + TURNSTILE_SECRET_KEY.
+    "TURNSTILE_PROVIDER": "fake",
+    // L4 : faux SasPay en local (tools/fake-saspay). Staging : sandbox ; production : live (cohérence vérifiée au démarrage).
+    "SASPAY_BASE_URL": "http://localhost:8788/api/v1",
+    // Domaine de l'e-mail technique exigé par SasPay (I-14) ; `vinbet.test` en local, `vinvest.win` ailleurs.
+    "SASPAY_CUSTOMER_EMAIL_DOMAIN": "vinbet.test",
+    // L5 : faux relais de payout en local (tools/fake-saspay, monté sous /relay). Réel : URL Cloudflare Access du relais (I-11).
+    "PAYOUT_RELAY_URL": "http://localhost:8788/relay",
+    // L5 : approbation automatique des retraits (W-3) ; en XOF. Au-delà, validation manuelle.
+    "WITHDRAWAL_AUTO_APPROVE_MAX": "50000",
+    "WITHDRAWAL_AUTO_APPROVE_DAILY_MAX": "100000",
+    // L5 : interrupteur d'urgence (W-9) : "true" refuse les NOUVEAUX retraits.
+    "WITHDRAWALS_PAUSED": "false",
+  },
+
+  // Les blocs "env.staging" et "env.production" seront ajoutés avec les informations d'infrastructure
+  // du doc 14 § 10 (domaine I-01, Hyperdrive I-04). Jamais de valeur inventée : <a-completer>.
+}

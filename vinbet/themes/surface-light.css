@@ -1,0 +1,33 @@
+/* VinBet : surface CLAIRE dérivée, pour la caisse, le compte et les pages légales.
+   Elle se superpose à la variante testée en A/B (encre ou indigo) : on garde la même identité, en version claire.
+   Usage : <body data-surface="light"> (ou un conteneur). Charger après themes.css.
+   Règles : l'accent n'est JAMAIS utilisé seul (ratio < 3 : 1 sur fond clair) : le CTA reste en aplat d'accent
+   avec un contour de 2 px de la couleur du texte ; le point du logo passe en couleur de texte (monochrome). */
+:root:not([data-theme]) [data-surface="light"],
+[data-theme="encre"] [data-surface="light"] {
+  --vb-bg: #F4EFE6;          /* Ivoire Sable */
+  --vb-text: #0E1B2C;        /* Encre Marine */
+  --vb-muted: #4A5668;
+  --vb-surface: #FFFFFF;
+  --vb-border: #CFC8B8;
+  --vb-on-accent: #0E1B2C;
+  --vb-cta-border: #0E1B2C;
+  --vb-danger: #B3261E;
+  --vb-focus: #0E1B2C;
+  --vb-field: #6B7280;
+  --vb-logo-dot: var(--vb-text);
+}
+[data-theme="indigo"] [data-surface="light"] {
+  --vb-bg: #F3F2FA;          /* Lavande très claire */
+  --vb-text: #17163A;        /* Indigo Nuit */
+  --vb-muted: #4A4877;
+  --vb-surface: #FFFFFF;
+  --vb-border: #C9C6E3;
+  --vb-on-accent: #17163A;
+  --vb-cta-border: #17163A;
+  --vb-danger: #A3173F;
+  --vb-focus: #17163A;
+  --vb-field: #6B6A94;
+  --vb-logo-dot: var(--vb-text);
+}
+[data-surface="light"] { background: var(--vb-bg); color: var(--vb-text); }

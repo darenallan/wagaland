@@ -1,0 +1,15 @@
+node_modules
+build
+dist
+.svelte-kit
+.wrangler
+coverage
+brand/
+themes/
+docs/
+db/migrations/
+package-lock.json
+playwright-report
+test-results
+*.go
+**/*.md

@@ -14,6 +14,10 @@ import postgres from 'postgres';
  * dans le navigateur). Les jeux sont passés `live` en SQL le temps du fichier puis remis à leur statut
  * d'origine par `UPDATE` (le passage en production relève du porteur du projet, décision J-12).
  * Le résultat est aléatoire : chaque scénario accepte la victoire comme la défaite.
+ *
+ * Nom en `zz-` : Playwright exécute les fichiers par ordre alphabétique, et ce fichier consomme une grande part
+ * du quota de lecture local (`READ_LIMITER`, 120 requêtes/min/IP) : placé avant `portefeuille` et `retrait`, il
+ * leur ferait recevoir des 429.
  */
 
 const ORIGIN = 'http://localhost:8787';
@@ -116,9 +120,24 @@ async function balanceOf(userId: string): Promise<number> {
 
 let playerId = '';
 
+/** Attend que le quota de lecture local (fenêtre de 60 s) soit rétabli par les fichiers précédents. */
+async function waitForReadQuota(browser: Browser): Promise<void> {
+  const context = await browser.newContext({
+    baseURL: ORIGIN,
+    storageState: { cookies: [], origins: [] },
+  });
+  for (let i = 0; i < 14; i++) {
+    const res = await context.request.get('/api/me');
+    if (res.status() !== 429) break;
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+  await context.close();
+}
+
 test.beforeAll(async ({ browser }) => {
   // Le limiteur local (20 requêtes/min) peut imposer une attente de 60 s après les autres fichiers.
   test.setTimeout(240_000);
+  await waitForReadQuota(browser);
   const before = await sql<{ slug: string; status: string }[]>`
     SELECT slug, status FROM games WHERE slug = ANY(${[...GAMES]})`;
   statusBefore = Object.fromEntries(before.map((r) => [r.slug, r.status]));
@@ -169,12 +188,15 @@ test.describe('un joueur joue les quatre jeux', () => {
     const stake = Number(bet?.stake ?? 0);
     const payout = Number(bet?.payout ?? 0);
     await expect.poll(() => balanceOf(playerId)).toBe(before - stake + payout);
+    await page.screenshot({ path: `test-results/${slug}.png`, fullPage: true });
+    await expect(page.locator('body')).not.toContainText('FCFA FCFA');
   }
 
   test('Pile ou Face : choix, mise, résultat, solde cohérent', async ({ page }) => {
     const problems = trackProblems(page);
     const before = await balanceOf(playerId);
-    await page.goto('/jeux/pile-ou-face');
+    await page.goto('/jeux/pile-ou-face?vb_theme=encre');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'encre');
     await page.getByRole('button', { name: 'Pile', exact: true }).click();
     await page.getByLabel('Mise (FCFA)').fill('1000');
     await page.getByRole('button', { name: /^Lancer la pièce/ }).click();
@@ -186,7 +208,8 @@ test.describe('un joueur joue les quatre jeux', () => {
   test('Dés Duel : mise, résultat, solde cohérent', async ({ page }) => {
     const problems = trackProblems(page);
     const before = await balanceOf(playerId);
-    await page.goto('/jeux/des-duel');
+    await page.goto('/jeux/des-duel?vb_theme=indigo');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'indigo');
     await page.getByLabel('Mise (FCFA)').fill('1000');
     await page.getByRole('button', { name: /^Lancer les dés/ }).click();
     await expectSettled(page, 'des-duel', before);
@@ -196,7 +219,8 @@ test.describe('un joueur joue les quatre jeux', () => {
   test('La Roue : table des gains textuelle, mise, résultat', async ({ page }) => {
     const problems = trackProblems(page);
     const before = await balanceOf(playerId);
-    await page.goto('/jeux/la-roue');
+    await page.goto('/jeux/la-roue?vb_theme=encre');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'encre');
     await expect(page.getByRole('heading', { name: 'Table des gains' })).toBeVisible();
     await page.getByLabel('Mise (FCFA)').fill('1000');
     await page.getByRole('button', { name: /^Lancer la roue/ }).click();
@@ -209,7 +233,8 @@ test.describe('un joueur joue les quatre jeux', () => {
   }) => {
     const problems = trackProblems(page);
     const before = await balanceOf(playerId);
-    await page.goto('/jeux/chasse-au-tresor');
+    await page.goto('/jeux/chasse-au-tresor?vb_theme=indigo');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'indigo');
     await page.getByLabel('Mise (FCFA)').fill('1000');
     await page.getByRole('button', { name: /^Commencer/ }).click();
     const board = page.getByRole('group', { name: 'Grille de 25 cases' });
@@ -267,21 +292,3 @@ test.describe('un joueur joue les quatre jeux', () => {
     await context.close();
   });
 });
-
-for (const theme of ['encre', 'indigo']) {
-  test.describe(`écrans lisibles dans le thème ${theme}`, () => {
-    test.use({ storageState: PLAYER.state, reducedMotion: 'reduce' });
-    // Deux jeux par thème : le limiteur de lecture local (120 requêtes/min/IP) est partagé avec tout le fichier.
-    for (const slug of [GAMES[0], GAMES[3]]) {
-      test(`${slug}, thème ${theme}`, async ({ page }) => {
-        const problems = trackProblems(page);
-        await page.goto(`/jeux/${slug}?vb_theme=${theme}`);
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.getByLabel('Mise (FCFA)')).toBeVisible({ timeout: 20_000 });
-        await expect(page.locator('body')).not.toContainText('FCFA FCFA');
-        await page.screenshot({ path: `test-results/${slug}-${theme}.png`, fullPage: true });
-        expect(problems).toEqual([]);
-      });
-    }
-  });
-}

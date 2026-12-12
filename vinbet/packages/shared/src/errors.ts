@@ -90,6 +90,21 @@ export const ERROR_DEFINITIONS = {
   too_late: { status: 409, message: "Trop tard : la fusée s'est envolée." },
   game_unavailable: { status: 409, message: 'Ce jeu est momentanément indisponible.' },
   round_not_found: { status: 404, message: 'Manche introuvable.' },
+  // Jeux instantanés (L7) — doc 05 § 4
+  bet_not_found: { status: 404, message: 'Partie introuvable.' },
+  bet_closed: { status: 409, message: 'Cette partie est terminée.' },
+  bet_in_progress: {
+    status: 409,
+    message: 'Vous avez une partie en cours dans ce jeu. Terminez-la d’abord.',
+  },
+  cashout_unavailable: {
+    status: 409,
+    message: 'Révélez au moins une case avant d’encaisser.',
+  },
+  seed_in_use: {
+    status: 409,
+    message: 'Terminez votre partie en cours avant de changer de graine.',
+  },
   webhook_signature_invalid: { status: 401, message: 'Requête non authentifiée.' },
   payload_too_large: { status: 413, message: 'Requête trop volumineuse.' },
   internal_error: { status: 500, message: 'Une erreur est survenue. Réessayez plus tard.' },

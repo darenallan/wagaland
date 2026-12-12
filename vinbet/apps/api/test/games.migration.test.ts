@@ -48,7 +48,7 @@ async function fresh(sql: Sql) {
 }
 
 describe('migration des jeux (doc 04 § 2 sexies)', () => {
-  it('Envol a sa configuration ; les 4 autres jeux gardent une configuration vide', async () => {
+  it('Envol a sa configuration ; les 4 autres jeux ont la leur (L7)', async () => {
     await withGamesSql(async (sql) => {
       const rows = await sql<
         { slug: string; config: Record<string, unknown> }[]
@@ -60,8 +60,9 @@ describe('migration des jeux (doc 04 § 2 sexies)', () => {
         maxPayout: 5000000,
         rtpBp: 9700,
       });
+      // Depuis L7, les 4 autres jeux ont leur propre configuration (test de migration instantanée).
       expect(
-        rows.filter((r) => r.slug !== 'envol').every((r) => Object.keys(r.config).length === 0),
+        rows.filter((r) => r.slug !== 'envol').every((r) => r.config.rtpBp === 9700),
       ).toBe(true);
     });
   });

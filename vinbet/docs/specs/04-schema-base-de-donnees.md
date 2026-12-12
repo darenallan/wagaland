@@ -1,6 +1,6 @@
 # 04 — Schéma de base de données
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — validé le 8/12/2026)**, **plus `game_seeds` et les colonnes d'instantané de `bets` de L7 (§ 2 septies — ⏳ soumis le 11/12/2026, en attente de validation)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : tables des lots L1** (auth, audit) **et L2** (`games`, § 2 bis — *validé le 6/12/2026*), **plus `ledger_*` de L3 (§ 2 ter — validé et livré le 7/12/2026)**, **plus `deposits` et `webhook_events` de L4 (§ 2 quater — validé le 7/12/2026)**, **plus `withdrawals` et le step-up de `otp_challenges` de L5 (§ 2 quinquies — validé le 7/12/2026)**. **plus `game_rounds`, `bets` et `games.config` de L6 (§ 2 sexies — validé le 8/12/2026)**, **plus `game_seeds` et les colonnes d'instantané de `bets` de L7 (§ 2 septies — ✅ validé le 12/12/2026, livré)**. Les tables des autres lots **s'ajoutent à ce document au début de leur lot** (« compléments 04 », doc 17).
 > **Conventions :** doc 02 § 4 (tables au pluriel, `id uuid DEFAULT gen_random_uuid()`, `created_at`/`updated_at timestamptz`, requêtes paramétrées, migrations avec section `down`, jamais modifiées après merge — DF-15).
 
 ## 1. Principes
@@ -633,7 +633,7 @@ Notes :
 - `bets.round_id IS NULL` (jeux instantanés) : colonnes de graine client et de `nonce` joueur ajoutées par la migration de L7 (« compléments 04 »).
 - Une migration mergée ne se modifie pas (DF-15) : cette section est le brouillon soumis ; la migration sera écrite à l'identique après validation.
 
-## 2 septies. Migration `…_games_instant.sql` (L7) — ⏳ soumise le 11/12/2026
+## 2 septies. Migration `…_games_instant.sql` (L7) — ✅ validée le 12/12/2026, livrée
 
 Jeux instantanés : paires de graines des joueurs et colonnes de pari. Règles : **doc 09 § 14** et fiches `10-jeux/{pile-ou-face,des-duel,la-roue,chasse-au-tresor}.md`. Aucune nouvelle écriture de grand livre (`bet_stake`, `bet_win`, `bet_refund` suffisent). La **graine serveur n'est jamais en base** avant sa révélation : elle se dérive de `GAME_SEED_KEY` (doc 09 § 14.1) ; seul `commitment` est stocké.
 
@@ -657,6 +657,7 @@ CREATE TABLE game_seeds (
   revealed_seed  text,                                  -- NULL jusqu'à REVEALED (rotation)
   created_at     timestamptz NOT NULL DEFAULT now(),
   revealed_at    timestamptz,
+  rotation_key   uuid,                                  -- clé d'idempotence de la rotation (constaté L7) ; index unique (user_id, rotation_key)
   CONSTRAINT game_seeds_index_key UNIQUE (user_id, seed_index),
   CONSTRAINT game_seeds_index_pos CHECK (seed_index >= 1),
   CONSTRAINT game_seeds_status_valid CHECK (status IN ('ACTIVE','REVEALED')),

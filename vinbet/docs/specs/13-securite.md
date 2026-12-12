@@ -1,6 +1,6 @@
 # 13 — Sécurité : exigences vérifiables
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale). **L7 : § V4 sexies ⏳ soumis le 11/12/2026, en attente de validation.**
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Lots :** base en L1, enrichi à chaque lot (L4/L5 paiements, L8 admin, L9 revue finale). **L7 : § V4 sexies ✅ validé le 12/12/2026.**
 > **Principe :** chaque ligne est **testable**. `[x]` = déjà livré **et** couvert par un test (L0) ; `[ ]` = à livrer dans le lot indiqué. Référentiel : OWASP ASVS niveau 2 (chapitres retenus ci-dessous) et OWASP Top 10.
 
 ## 1. En-têtes HTTP exacts
@@ -108,7 +108,7 @@ Ajouts L1 : le widget Turnstile exige d'ajouter `https://challenges.cloudflare.c
 
 Ordre invariant : taille du corps → JSON → schéma Valibot strict → règles métier (`phone.ts`, doc 03) → quotas → effet. Toute valeur rejetée renvoie `validation_failed` avec la **liste des champs**, jamais la valeur reçue. Les identifiants d'URL sont des UUID validés avant toute requête SQL.
 
-### V4 sexies — Jeux instantanés (L7, ⏳ soumis le 11/12/2026)
+### V4 sexies — Jeux instantanés (L7, ✅ validé le 12/12/2026, livré)
 - [ ] (L7) Résultat, multiplicateur, paiement et nonce décidés **par le serveur** ; aucun champ de résultat, de paiement, de nonce, de joueur ni d'horodatage n'est accepté du client (`v.strictObject`, test avec chaque champ interdit).
 - [ ] (L7) **Graine serveur** : dérivée de `GAME_SEED_KEY` (HMAC), **jamais** en base, dans une réponse, un log ou le front avant la rotation ; test de balayage (réponses, `bets.result/config`, logs capturés) pour chaque jeu ; `GET /api/seeds/current` ne la révèle jamais ; la graine révélée est celle de la paire **précédente** seulement.
 - [ ] (L7) **Aucun biais ni rejeu** : `drawInt` par rejet (vecteurs aux bornes), `UNIQUE (seed_id, seed_nonce)`, `next_nonce` ne recule jamais (trigger) ; un joueur ne peut jamais revoir un résultat par un changement de graine client (le nonce ne se remet pas à 1).

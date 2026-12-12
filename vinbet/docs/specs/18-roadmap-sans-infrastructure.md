@@ -81,6 +81,6 @@ Mettre à jour cette colonne à la fin de chaque lot.
 | L4 | **terminé le 7/12/2026 — en local + CI**, contre le faux SasPay ; **scénarios sandbox non validés** (clés I-10) ; reste aussi le domaine de staging (I-14 : `vinvest.win` fourni, sous-domaine staging à confirmer) |
 | L5 | **terminé le 7/12/2026 — en local + CI**, contre le faux SasPay et le faux relais ; **non validé en sandbox** (VPS, IP, clé `PAYOUT` : I-11) |
 | L6 | **terminé le 8/12/2026 — en local + CI** ; Envol `coming_soon` (E-10) |
-| L7 | **docs rédigés le 11/12/2026, en attente de validation** (09 § 14, 10/* ×4, compléments 04/05/07/11/13/14) ; code non commencé |
+| L7 | **terminé en local + CI le 12/12/2026** (docs validés : 09 § 14, 10/* ×4, compléments 04/05/07/11/13/14) ; les 4 jeux restent `coming_soon` (J-12) |
 | L8 | à faire |
 | L9 | à faire |

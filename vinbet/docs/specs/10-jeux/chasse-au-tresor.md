@@ -1,6 +1,6 @@
 # Fiche jeu — Chasse au trésor (fiche complète, L7)
 
-> **Statut :** ⏳ **fiche complète soumise le 11/12/2026, en attente de validation** (décisions C-1 à C-10 du § 11) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés, dont § 14.5 paris multi-étapes**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
+> **Statut :** ✅ **fiche complète validée par le porteur du projet le 12/12/2026** (décisions C-1 à C-10 du § 11) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés, dont § 14.5 paris multi-étapes**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
 
 | | |
 |---|---|
@@ -119,7 +119,10 @@ Choix de la taille de grille, pièges « surprise », paris multiples, encaissem
 
 ## 9. Constaté à l'implémentation
 
-*(à compléter en fin de lot avec ce qui a RÉELLEMENT été fait)*
+- Code partagé : `packages/shared/src/games/mines.ts` (palier = ⌊rtp × C(25,k) / C(25−m,k)⌋ en entiers) ; API : `openMinesBet`, `revealCell`, `cashOut`, `settleStaleOpenBets` (cron `*/5`). La disposition des pièges est **recalculée à chaque action** depuis la graine (jamais stockée tant que la partie est ouverte ; `GET …/bets/open` ne contient aucune information sur les pièges). Une partie ouverte par joueur et par jeu (`bets_one_open_instant`).
+- Encaissement automatique si le palier suivant dépasserait `maxPayout` ou si la grille est complète ; abandon après `openTtlMs` (1 h) : `WON` au palier atteint (≥ 1 case), sinon `REFUNDED` (`bet.expired`). Le rafraîchissement de page reprend la partie ouverte (E2E).
+- Mise maximale effective = min(`maxBet`, ⌊maxPayout × 100 / ×maxpalier⌋), affichée dans l'écran avant l'ouverture ; tolérance de RTP 100 pb (simulation 1 M de parties).
+- Test : `games.mines.test.ts` (12 tests dont vérification), `games.instant.concurrency.test.ts`, E2E `zz-jeux-instantanes.spec.ts`. Le jeu reste `coming_soon` (J-12).
 
 ## 10. Schéma et jobs propres au jeu
 
@@ -130,16 +133,16 @@ Choix de la taille de grille, pièges « surprise », paris multiples, encaissem
 
 | N° | Proposition | Statut |
 |---|---|---|
-| C-1 | Grille **5 × 5 (25 cases)** fixe (en configuration, 9 à 49 cases). | ⏳ |
-| C-2 | Nombre de pièges **au choix : 1, 3, 5 ou 10** (défaut 3). | ⏳ |
-| C-3 | Multiplicateur `⌊ rtpBp·C(25,k) / (100·C(25−m,k)) ⌋` : **97 % au plus**, **96,25 % au pire** par palier, même espérance quelle que soit la stratégie. | ⏳ |
-| C-4 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 5 000 000. | ⏳ |
-| C-5 | **Au moins 1 case révélée** avant d'encaisser (sinon `cashout_unavailable`) ; aucune annulation d'une partie ouverte. | ⏳ |
-| C-6 | **Encaissement automatique** quand le palier suivant dépasserait 5 000 000 XOF ou quand toutes les cases sûres sont trouvées (aucun paiement tronqué). | ⏳ |
-| C-7 | **Reprise** : la partie ouverte est conservée en base ; après **1 h** d'inactivité elle est **encaissée au palier atteint** (mise rendue si aucune case). | ⏳ |
-| C-8 | **Une seule partie ouverte** par joueur ; rotation de graine refusée pendant ce temps. | ⏳ |
-| C-9 | Disposition par **Fisher–Yates partiel** (ordre de tirage fixé pour la vérification), recalculée à chaque action, jamais stockée. | ⏳ |
-| C-10 | Disposition **révélée seulement à la fin** ; aucun son ; pièges et trésors identifiés par icône **et** texte. | ⏳ |
+| C-1 | Grille **5 × 5 (25 cases)** fixe (en configuration, 9 à 49 cases). | ✅ |
+| C-2 | Nombre de pièges **au choix : 1, 3, 5 ou 10** (défaut 3). | ✅ |
+| C-3 | Multiplicateur `⌊ rtpBp·C(25,k) / (100·C(25−m,k)) ⌋` : **97 % au plus**, **96,25 % au pire** par palier, même espérance quelle que soit la stratégie. | ✅ |
+| C-4 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 5 000 000. | ✅ |
+| C-5 | **Au moins 1 case révélée** avant d'encaisser (sinon `cashout_unavailable`) ; aucune annulation d'une partie ouverte. | ✅ |
+| C-6 | **Encaissement automatique** quand le palier suivant dépasserait 5 000 000 XOF ou quand toutes les cases sûres sont trouvées (aucun paiement tronqué). | ✅ |
+| C-7 | **Reprise** : la partie ouverte est conservée en base ; après **1 h** d'inactivité elle est **encaissée au palier atteint** (mise rendue si aucune case). | ✅ |
+| C-8 | **Une seule partie ouverte** par joueur ; rotation de graine refusée pendant ce temps. | ✅ |
+| C-9 | Disposition par **Fisher–Yates partiel** (ordre de tirage fixé pour la vérification), recalculée à chaque action, jamais stockée. | ✅ |
+| C-10 | Disposition **révélée seulement à la fin** ; aucun son ; pièges et trésors identifiés par icône **et** texte. | ✅ |
 
 ## 12. Interdits
 

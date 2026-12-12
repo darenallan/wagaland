@@ -1,6 +1,6 @@
 # Fiche jeu — La Roue (fiche complète, L7)
 
-> **Statut :** ⏳ **fiche complète soumise le 11/12/2026, en attente de validation** (décisions R-1 à R-7 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
+> **Statut :** ✅ **fiche complète validée par le porteur du projet le 12/12/2026** (décisions R-1 à R-7 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
 
 | | |
 |---|---|
@@ -85,19 +85,20 @@ Choix de segments, plusieurs roues, jackpot cumulé, mode automatique (J-10), so
 
 ## 9. Constaté à l'implémentation
 
-*(à compléter en fin de lot avec ce qui a RÉELLEMENT été fait)*
+- Code partagé : `packages/shared/src/games/wheel.ts` (50 segments depuis `games.config`, Σ des multiplicateurs = 4 850 → RTP exact 97,00 %) ; le SVG de la roue et la **table des gains textuelle** sont générés à partir de `GET /api/games/:slug/rules` (aucune règle dans le front) ; animation 4 s, « Passer ».
+- Test : `games.instant.test.ts`, vecteurs Python indépendants, simulation 1 M de tirages, E2E `zz-jeux-instantanes.spec.ts`. Le jeu reste `coming_soon` (J-12).
 
 ## 10. Décisions à valider (propres à La Roue)
 
 | N° | Proposition | Statut |
 |---|---|---|
-| R-1 | **50 segments**, table du § 2 (×0 ×18 · ×0,5 ×11 · ×1 ×10 · ×1,5 ×4 · ×2 ×3 · ×3 ×2 · ×5 ×1 · ×10 ×1) → RTP exact **97,00 %**. | ⏳ |
-| R-2 | **Multiplicateur maximal ×10** (jackpot) : mise maximale effective 500 000 = paiement maximal 5 000 000. | ⏳ |
-| R-3 | **36 % de segments ×0**, 42 % rendant au moins la mise (jeu à faible variance, adapté à des mises de 250 à 5 000). | ⏳ |
-| R-4 | **Mise 250 à 500 000 XOF** (G-1). | ⏳ |
-| R-5 | Table **en configuration** (`games.config.segments`), modifiable sans code, contrôlée à chaque lecture. | ⏳ |
-| R-6 | Animation de **4 s**, « Passer », **mouvement réduit = aucune rotation**, solde relu **après** l'animation ; aucun son. | ⏳ |
-| R-7 | **« Table des gains »** textuelle toujours visible (probabilités affichées). | ⏳ |
+| R-1 | **50 segments**, table du § 2 (×0 ×18 · ×0,5 ×11 · ×1 ×10 · ×1,5 ×4 · ×2 ×3 · ×3 ×2 · ×5 ×1 · ×10 ×1) → RTP exact **97,00 %**. | ✅ |
+| R-2 | **Multiplicateur maximal ×10** (jackpot) : mise maximale effective 500 000 = paiement maximal 5 000 000. | ✅ |
+| R-3 | **36 % de segments ×0**, 42 % rendant au moins la mise (jeu à faible variance, adapté à des mises de 250 à 5 000). | ✅ |
+| R-4 | **Mise 250 à 500 000 XOF** (G-1). | ✅ |
+| R-5 | Table **en configuration** (`games.config.segments`), modifiable sans code, contrôlée à chaque lecture. | ✅ |
+| R-6 | Animation de **4 s**, « Passer », **mouvement réduit = aucune rotation**, solde relu **après** l'animation ; aucun son. | ✅ |
+| R-7 | **« Table des gains »** textuelle toujours visible (probabilités affichées). | ✅ |
 
 ## 11. Interdits
 

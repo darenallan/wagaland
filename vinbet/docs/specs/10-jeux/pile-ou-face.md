@@ -1,6 +1,6 @@
 # Fiche jeu — Pile ou Face (fiche complète, L7)
 
-> **Statut :** ⏳ **fiche complète soumise le 11/12/2026, en attente de validation** (décisions P-1 à P-5 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
+> **Statut :** ✅ **fiche complète validée par le porteur du projet le 12/12/2026** (décisions P-1 à P-5 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
 
 | | |
 |---|---|
@@ -78,17 +78,19 @@ Quitte ou double, séries, paris multiples, choix du multiplicateur, mode automa
 
 ## 9. Constaté à l'implémentation
 
-*(à compléter en fin de lot avec ce qui a RÉELLEMENT été fait)*
+- Code partagé : `packages/shared/src/games/coinflip.ts` (`resolveCoinflip`, RTP exact par énumération : 0,5 × 1,94 = 97,00 %) ; API : `placeInstantBet` (`apps/api/src/games/instant.ts`) ; écran `lib/engines/instant/Coinflip.svelte` (animation 1,2 s, « Passer », solde relu après l'animation).
+- Test : `games.instant.test.ts` (pari, rejeu, bornes), simulation statistique dans `packages/shared` (tolérance 50 pb), E2E `zz-jeux-instantanes.spec.ts`.
+- Le jeu reste `coming_soon` (J-12) ; les tests et l'E2E le passent `live` le temps du test puis restaurent son statut par `UPDATE`.
 
 ## 10. Décisions à valider (propres à Pile ou Face)
 
 | N° | Proposition | Statut |
 |---|---|---|
-| P-1 | Multiplicateur **×1,94** (`winM100 = 194`) → RTP exact **97,00 %**. | ⏳ |
-| P-2 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 970 000 XOF, sous le plafond de 5 000 000. | ⏳ |
-| P-3 | Libellés **« Pile » / « Face »**, côté **sans effet** sur les probabilités (texte d'aide). | ⏳ |
-| P-4 | Animation de **1,2 s**, bouton « Passer », solde relu **après** l'animation ; aucun son. | ⏳ |
-| P-5 | **Aucun pari multiple, quitte ou double ni série** au MVP. | ⏳ |
+| P-1 | Multiplicateur **×1,94** (`winM100 = 194`) → RTP exact **97,00 %**. | ✅ |
+| P-2 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 970 000 XOF, sous le plafond de 5 000 000. | ✅ |
+| P-3 | Libellés **« Pile » / « Face »**, côté **sans effet** sur les probabilités (texte d'aide). | ✅ |
+| P-4 | Animation de **1,2 s**, bouton « Passer », solde relu **après** l'animation ; aucun son. | ✅ |
+| P-5 | **Aucun pari multiple, quitte ou double ni série** au MVP. | ✅ |
 
 ## 11. Interdits
 

@@ -1,6 +1,6 @@
 # Fiche jeu — Dés Duel (fiche complète, L7)
 
-> **Statut :** ⏳ **fiche complète soumise le 11/12/2026, en attente de validation** (décisions D-1 à D-6 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
+> **Statut :** ✅ **fiche complète validée par le porteur du projet le 12/12/2026** (décisions D-1 à D-6 du § 10) · fiche courte validée le 6/12/2026 · **Lot :** L7 · **Prérequis :** doc 09 (socle, **§ 14 jeux instantanés**), 04 § 2 septies, 05 § 3 septies, 07, 11 § 2 septies, 13 § V4 sexies.
 
 | | |
 |---|---|
@@ -82,18 +82,20 @@ Choix du nombre de dés, paris sur le total, plusieurs lancers, mode automatique
 
 ## 9. Constaté à l'implémentation
 
-*(à compléter en fin de lot avec ce qui a RÉELLEMENT été fait)*
+- Code partagé : `packages/shared/src/games/dice.ts` (`resolveDice`, tirage de 4 dés, égalité = ×1,00 payée `WON`, RTP exact par énumération des 6⁴ cas : 97,00 %) ; écran `Dice.svelte` (1,5 s, « Passer »).
+- Une égalité est enregistrée `WON` avec `payout = stake` (mise rendue) : I6c reste vrai sans cas particulier.
+- Test : `games.instant.test.ts`, vecteurs Python indépendants, simulation 1 M de paris, E2E `zz-jeux-instantanes.spec.ts`. Le jeu reste `coming_soon` (J-12).
 
 ## 10. Décisions à valider (propres à Dés Duel)
 
 | N° | Proposition | Statut |
 |---|---|---|
-| D-1 | **2 dés à 6 faces** de chaque côté ; le total le plus élevé gagne. | ⏳ |
-| D-2 | **Égalité : mise rendue** (`WON` à ×1,00), sans relance. | ⏳ |
-| D-3 | **Gain ×1,93** (`winM100 = 193`) → RTP exact **96,894 %** (×1,94 dépasserait 97 %). Le RTP « 97 % » est un plafond pour ce jeu. | ⏳ |
-| D-4 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 965 000 XOF. | ⏳ |
-| D-5 | Ordre des tirages **joueur d1, d2, banque d1, d2** (fixé pour la vérification). | ⏳ |
-| D-6 | Animation de **1,5 s**, « Passer », solde relu **après** l'animation ; aucun son. | ⏳ |
+| D-1 | **2 dés à 6 faces** de chaque côté ; le total le plus élevé gagne. | ✅ |
+| D-2 | **Égalité : mise rendue** (`WON` à ×1,00), sans relance. | ✅ |
+| D-3 | **Gain ×1,93** (`winM100 = 193`) → RTP exact **96,894 %** (×1,94 dépasserait 97 %). Le RTP « 97 % » est un plafond pour ce jeu. | ✅ |
+| D-4 | **Mise 250 à 500 000 XOF** (G-1) ; paiement max. 965 000 XOF. | ✅ |
+| D-5 | Ordre des tirages **joueur d1, d2, banque d1, d2** (fixé pour la vérification). | ✅ |
+| D-6 | Animation de **1,5 s**, « Passer », solde relu **après** l'animation ; aucun son. | ✅ |
 
 ## 11. Interdits
 

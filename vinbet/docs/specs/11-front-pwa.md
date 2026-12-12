@@ -1,6 +1,6 @@
 # 11 — Front PWA
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — validés le 7/12/2026** · **L7 : § 2 septies et critères 30 à 38 — ⏳ soumis le 11/12/2026, en attente de validation** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** · **Lot :** L2 (validé) · **L3 : § 2 ter et critères 9 à 14 validés et livrés le 7/12/2026** (complété lot par lot) · **L4 : § 2 quater et critères 15 à 24 — validés le 7/12/2026** · **L7 : § 2 septies et critères 30 à 38 — ✅ validé le 12/12/2026** · **Prérequis :** docs 01 (DF-12, DF-32, DF-34), 02 § 7, 05 § 3 bis, 06 § 1, `docs/brand/` (02, 07, 09).
 > **Principe :** SPA SvelteKit statique servie par le Worker. Mobile d'abord (Pixel 7, 412 px), réseaux lents, **aucun texte ni couleur en dur**.
 
 ## 1. Routes et navigation
@@ -159,7 +159,7 @@ Public (sans session) : paramètre `round` facultatif (UUID validé) ; saisie ou
 
 Points d'entrée : la page du jeu (lien « Vérifier ») et le pied de la fiche du jeu.
 
-## 2 septies. Écrans du lot L7 — jeux instantanés (⏳ soumis le 11/12/2026)
+## 2 septies. Écrans du lot L7 — jeux instantanés (✅ validés le 12/12/2026, livrés)
 
 Surface **sombre** du catalogue, mobile d'abord (Pixel 7, 412 px ; grille de 5 colonnes lisible dès 360 px). Règles : doc 09 § 14 et fiches `10-jeux/<slug>.md`. **Aucun nom de jeu, texte, valeur de règle, table de gains ni couleur en dur** : limites, multiplicateurs, segments, choix de pièges et durées viennent de `GET /api/games/:slug/rules` ; textes dans `fr.ts` (`jeu.*`, `equite.*`) ; couleurs `--vb-*`. Le front **n'a aucun générateur aléatoire utilisé pour un résultat** (les tours supplémentaires de la roue et le décor d'animation sont décoratifs).
 

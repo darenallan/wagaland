@@ -1,6 +1,6 @@
 # 05 — Contrat d'API
 
-> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *validé le 8/12/2026*) ; jeux instantanés L7 (§ 3 septies — ⏳ *soumis le 11/12/2026, en attente de validation*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
+> **Statut :** ✅ **validé par le porteur du projet le 6/12/2026** (délais OTP progressifs, 50/50 des thèmes) · **Périmètre actuel : routes de L0 et de L1, plus le catalogue L2 (§ 3 bis — *validé le 6/12/2026*) ; portefeuille L3 (§ 3 ter — validé et livré le 7/12/2026) ; dépôts L4 (§ 3 quater — *validé le 7/12/2026*) ; retraits L5 (§ 3 quinquies — *validé le 7/12/2026*) ; jeux L6 (§ 3 sexies — *validé le 8/12/2026*) ; jeux instantanés L7 (§ 3 septies — ✅ *validé le 12/12/2026, livré*).** Chaque lot **ajoute** ses routes ici avant de coder (L2 catalogue, L3 portefeuille, L4 dépôts…).
 > **Conventions générales :** doc 02 § 5 — préfixe `/api`, JSON `application/json; charset=utf-8`, succès = ressource directe, listes `{ items, nextCursor }`, erreur unique `{ "error": { "code", "message", "details?" } }`, `X-Request-Id` sur chaque réponse, `Cache-Control: no-store` par défaut, mutation = session valide (sauf routes d'auth) **et** `Origin` = origine du site, `Idempotency-Key` seulement pour les intentions d'argent (aucune route d'auth).
 > Les schémas de requête et de réponse sont des **schémas Valibot** dans `packages/shared/src/schemas/` (front et API partagent le même code).
 
@@ -270,7 +270,7 @@ Publiques, **manches terminées seulement** (`ENDED`) ; sinon `404 round_not_fou
 
 Nouveaux codes d'erreur (§ 4) : `bet_out_of_range` (422), `round_closed` (409), `already_bet` (409), `too_late` (409), `game_unavailable` (409), `round_not_found` (404). Les erreurs de jeu en cours de partie voyagent dans les messages WebSocket (`bet_rejected`, `cashout_rejected`, `error`), avec les mêmes codes.
 
-## 3 septies. Jeux instantanés : Pile ou Face, Dés Duel, La Roue, Chasse au trésor (L7) — ⏳ soumis le 11/12/2026
+## 3 septies. Jeux instantanés : Pile ou Face, Dés Duel, La Roue, Chasse au trésor (L7) — ✅ validé le 12/12/2026
 
 Règles : **doc 09 § 14** et fiches `10-jeux/<slug>.md`. Toutes ces routes : `no-store` (DF-32, **jamais** de cache, y compris sous `/api/games/…`), `X-Request-Id`, aucune donnée de solde. Les routes `/bets*` et `/api/seeds*` exigent une session `ACTIVE` (`401` / `403 profile_incomplete`) ; les écritures exigent l'`Origin` du site (`403 origin_forbidden`) et le limiteur `BET_LIMITER` (`429 rate_limited`). **Aucune route n'accepte** un identifiant de joueur, un résultat, un multiplicateur, un paiement ni un horodatage du client ; tout corps est un `v.strictObject`. Seuls les jeux `engine_type ∈ {coinflip, dice, wheel, mines}` répondent ici (autre moteur, jeu inconnu ou `hidden` : `404 not_found`, même réponse).
 
@@ -312,7 +312,7 @@ En-tête **obligatoire** `Idempotency-Key` (UUID = `client_ref`). Corps strict :
 ### Chasse au trésor : `GET /api/games/:slug/bets/open` · `POST …/bets/:id/reveal` · `POST …/bets/:id/cashout`
 - `GET …/bets/open` → `200 { "bet": OpenBet | null }`, `OpenBet = { id, status: "PLACED", stake, params: { mines }, state: { picks, currentM100, currentPayout, nextM100, canCashOut }, seed, createdAt }` — **aucune position de piège**.
 - `POST …/reveal` `{ "cell": 7 }` → `200 OpenBet` (case sûre) ou `200 Bet` final (`LOST` avec `result.mines`/`hit`, ou `WON` si encaissement automatique : plafond ou toutes cases sûres).
-- `POST …/cashout` (corps `{}`) → `200 Bet` final (`WON`). Erreurs : `404 bet_not_found` (inconnu ou d'un autre joueur, même réponse), `409 bet_closed` (partie déjà terminée par un autre moyen), `409 cashout_unavailable` (aucune case révélée), `422 validation_failed` (case hors grille, non entière).
+- `POST …/cashout` (corps `{}`) → `200 Bet` final (`WON`). Erreurs : `404 bet_not_found` (inconnu ou d'un autre joueur, même réponse), `409 bet_closed` (partie déjà terminée par un autre moyen), `409 cashout_unavailable` (aucune case révélée), `400 validation_failed` (case hors grille, non entière — constaté L7 : c'est un 400, comme partout).
 - Idempotence : révéler une case déjà révélée renvoie l'état courant ; encaisser une partie déjà encaissée renvoie le même résultat.
 
 ### `GET /api/games/:slug/bets?limit=20`

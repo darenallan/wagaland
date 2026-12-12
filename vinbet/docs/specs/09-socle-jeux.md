@@ -1,6 +1,6 @@
 # 09 — Socle des jeux
 
-> **Statut :** ✅ **§§ 1 à 13 validés par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 du § 12, sans modification) · ⏳ **§ 14 (jeux instantanés, L7) soumis le 11/12/2026, en attente de validation** (décisions J-1 à J-12) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
+> **Statut :** ✅ **§§ 1 à 13 validés par le porteur du projet le 8/12/2026** (décisions G-1 à G-10 du § 12, sans modification) · ✅ **§ 14 (jeux instantanés, L7) validé le 12/12/2026** (décisions J-1 à J-12) · **Lot :** L6 (Envol) puis L7 · **Prérequis :** docs 01 (DF-05, DF-06, DF-17, DF-30, DF-33), 04 § 2 sexies, 05 § 3 sexies, 07 (§ 3 : `bet_stake`, `bet_win`, `bet_refund`), 10/envol, 13 § V4 quinquies.
 > **Principe :** le serveur est la seule autorité. Un résultat dérive d'une **graine serveur engagée avant les mises** (son hash est publié d'avance, la graine est révélée après) : n'importe qui peut recalculer la manche. L'argent ne bouge que par `postEntry()` (doc 07), dans la **même transaction** que le changement d'état du pari.
 > **Portée :** ce doc fixe ce qui est **commun aux 5 jeux** (RNG, plafonds, cycle de vie d'un pari, règlement, vérification, tests). Les règles propres à chaque jeu sont dans `10-jeux/<slug>.md` (Envol : complète ; les 4 autres : avant L7).
 
@@ -151,7 +151,7 @@ Règles :
 - Ne jamais réutiliser un `cursor` ni un `nonce` pour une graine.
 - Ne jamais appeler le réseau dans une transaction SQL.
 
-## 14. Jeux instantanés (compléments L7) — ⏳ soumis le 11/12/2026, en attente de validation
+## 14. Jeux instantanés (compléments L7) — ✅ validé le 12/12/2026
 
 > **Portée :** `coinflip`, `dice`, `wheel` (un pari = un résultat immédiat) et `mines` (plusieurs étapes). Précise le § 2 (« pour un jeu instantané, `context` = la graine client ») et les §§ 4, 5, 9 et 10. Règles propres à chaque jeu : [`10-jeux/<slug>.md`](10-jeux/00-index.md). Tout ce qui n'est pas dit ici suit les §§ 1 à 13.
 
@@ -213,18 +213,18 @@ Après rotation, `/verifier` (onglet « Mes parties ») recalcule **dans le navi
 ### 14.9 Décisions à valider (communes)
 | N° | Proposition | Statut |
 |---|---|---|
-| J-1 | **Paire de graines par joueur** (engagement + graine client + nonce) pour les jeux instantanés ; pas de manche. | ⏳ |
-| J-2 | **Graine serveur dérivée** d'une clé maître (`GAME_SEED_KEY`, secret du Worker), jamais en base avant révélation. Nouveau secret à créer au déploiement : `<a-completer>`. | ⏳ |
-| J-3 | **Révélation par rotation** à la demande du joueur, jamais automatique ; refusée pendant un pari `mines` ouvert. | ⏳ |
-| J-4 | **Nonce jamais réinitialisé** ; graine client modifiable à tout moment. | ⏳ |
-| J-5 | **Résultat, règlement et écritures dans une transaction** ; réponse après `COMMIT` seulement. | ⏳ |
-| J-6 | **Mise maximale effective** (au lieu de tronquer un paiement) : le RTP reste exact. | ⏳ |
-| J-7 | **Tirage entier par rejet** (`drawInt`), contexte `<engine_type>:<graine client>` (précise le § 2). | ⏳ |
-| J-8 | **RTP exact calculé et contrôlé** à chaque lecture de la config (tolérance 50 pb, 100 pb pour `mines`). | ⏳ |
-| J-9 | **Mise 250 à 500 000 XOF** et **paiement maximal 5 000 000 XOF** pour les 4 jeux (G-1, G-2) ; **RTP visé 97 %** pour tous (valeur fournie pour Envol seulement : à confirmer pour les 4 autres). | ⏳ |
-| J-10 | **Aucun pari automatique ni en série** au MVP. | ⏳ |
-| J-11 | **Un pari instantané à la fois** par joueur (verrou de la paire) ; une seule partie `mines` ouverte à la fois. | ⏳ |
-| J-12 | Les 4 jeux **restent `coming_soon`** à la fin de L7 ; passage à `live` **jeu par jeu, sur accord explicite** (comme E-10), après recette. | ⏳ |
+| J-1 | **Paire de graines par joueur** (engagement + graine client + nonce) pour les jeux instantanés ; pas de manche. | ✅ |
+| J-2 | **Graine serveur dérivée** d'une clé maître (`GAME_SEED_KEY`, secret du Worker), jamais en base avant révélation. Nouveau secret à créer au déploiement : `<a-completer>`. | ✅ |
+| J-3 | **Révélation par rotation** à la demande du joueur, jamais automatique ; refusée pendant un pari `mines` ouvert. | ✅ |
+| J-4 | **Nonce jamais réinitialisé** ; graine client modifiable à tout moment. | ✅ |
+| J-5 | **Résultat, règlement et écritures dans une transaction** ; réponse après `COMMIT` seulement. | ✅ |
+| J-6 | **Mise maximale effective** (au lieu de tronquer un paiement) : le RTP reste exact. | ✅ |
+| J-7 | **Tirage entier par rejet** (`drawInt`), contexte `<engine_type>:<graine client>` (précise le § 2). | ✅ |
+| J-8 | **RTP exact calculé et contrôlé** à chaque lecture de la config (tolérance 50 pb, 100 pb pour `mines`). | ✅ |
+| J-9 | **Mise 250 à 500 000 XOF** et **paiement maximal 5 000 000 XOF** pour les 4 jeux (G-1, G-2) ; **RTP visé 97 %** pour tous (valeur fournie pour Envol seulement : à confirmer pour les 4 autres). | ✅ |
+| J-10 | **Aucun pari automatique ni en série** au MVP. | ✅ |
+| J-11 | **Un pari instantané à la fois** par joueur (verrou de la paire) ; une seule partie `mines` ouverte à la fois. | ✅ |
+| J-12 | Les 4 jeux **restent `coming_soon`** à la fin de L7 ; passage à `live` **jeu par jeu, sur accord explicite** (comme E-10), après recette. | ✅ |
 
 ### 14.10 Interdits
 - Ne jamais écrire une graine serveur en base, dans un log ou dans une réponse avant sa rotation ; ne jamais réutiliser un couple (graine serveur, nonce).
@@ -232,3 +232,12 @@ Après rotation, `/verifier` (onglet « Mes parties ») recalcule **dans le navi
 - Ne jamais renvoyer au client l'emplacement des pièges, ni aucun résultat futur, tant qu'un pari est ouvert.
 - Ne jamais régler un pari sans `settleBet`, ni écrire dans `ledger_*` hors `postEntry()`.
 - Ne jamais ajouter de mode « pari automatique » ou de série de paris sans validation du porteur du projet.
+
+### 14.11 Constaté à l'implémentation (L7)
+
+- **Code** : partagé `packages/shared/src/games/{draw,instant-config,coinflip,dice,wheel,mines,verify-instant}.ts` (vecteurs produits par un script Python indépendant, `test-vectors/`) ; API `apps/api/src/games/{seeds,instant,instant-routes}.ts` (`settle.ts` expose `settleBetIn(tx, …)` : le pari instantané se règle dans la **même transaction** que la mise) ; migration `20261211100000_games_instant.sql` (up / rollback / up testé).
+- **Écarts avec la version soumise** : (1) colonne ajoutée `game_seeds.rotation_key` (uuid, unique par joueur) qui rend la rotation de graine **idempotente** (rejeu d'un même appel = même révélation, pas de seconde rotation) ; (2) `touched_at` est mis à jour par `GREATEST(touched_at, now())` (un trigger interdit de le reculer) ; (3) la mise minimale est **relevée** si un gain positif arrondirait à 0 ; (4) une case hors grille renvoie `400 validation_failed` (et non 422) ; (5) codes d'erreur ajoutés : `bet_not_found` (404), `bet_closed`, `bet_in_progress`, `cashout_unavailable`, `seed_in_use` (409).
+- **Rythme** : limiteur `BET_LIMITER` (120 requêtes/min par IP, `wrangler.jsonc`, namespace 1008) ; lectures sous `READ_LIMITER` (120/min par IP) — derrière un réseau mobile partagé (même IP), ce plafond peut être atteint : à surveiller en I-07 (log `rate_limited`) avant d'ouvrir un jeu. **Point ouvert (hérité de L1, non modifié en L7)** : `session.load()` traite toute erreur de `GET /api/me`, y compris un `429`, comme une session absente et renvoie vers `/connexion` ; une page de jeu fait ~7 lectures, donc un quota épuisé peut déconnecter visuellement le joueur. À arbitrer avec le porteur du projet avant d'ouvrir un jeu (relever `READ_LIMITER` ou ne vider la session que sur `401`).
+- **Journaux** : `bet.large_win` (≥ 1 000 000), `bet.expired`, `seed.rotated`, `game.config_invalid`, `seed.key_missing` — jamais de graine ni de graine client dans un log.
+- **Vérification** : `/verifier` → « Mes parties » (session requise) recalcule engagement, résultat et paiement dans le navigateur avec `verifyInstantBet` ; « Graine non révélée » tant que la paire est active.
+- **Tests** : API 497 tests (dont `games.instant`, `games.mines`, `games.instant.concurrency`, `games-instant.migration`) ; invariant I6c ; web 163 tests ; E2E `zz-jeux-instantanes.spec.ts` (4 jeux, rotation, vérification, thèmes encre et indigo, aucune erreur console). Un test `deposits.settle` (`setTimeout(20)`) a échoué une fois sous charge, sans rapport avec L7 (passe en isolé).

@@ -100,7 +100,7 @@ Critères de sortie : simulation de 1 M de manches → RTP dans la tolérance d�
 
 ## L7 — Les 4 autres jeux
 
-> **Docs de L7 (11/12/2026) — ⏳ en attente de validation du porteur du projet :** [09 § 14 (jeux instantanés)](09-socle-jeux.md), fiches complètes [pile-ou-face](10-jeux/pile-ou-face.md), [des-duel](10-jeux/des-duel.md), [la-roue](10-jeux/la-roue.md), [chasse-au-tresor](10-jeux/chasse-au-tresor.md), compléments 04 § 2 septies, 05 § 3 septies, 07 (I6c), 11 § 2 septies, 13 § V4 sexies, 14. Décisions J-1 à J-12 (communes), P-1 à P-5, D-1 à D-6, R-1 à R-7, C-1 à C-10. **Aucun code avant validation.**
+> **Docs de L7 (11/12/2026) — ✅ validés par le porteur du projet le 12/12/2026 :** [09 § 14 (jeux instantanés)](09-socle-jeux.md), fiches complètes [pile-ou-face](10-jeux/pile-ou-face.md), [des-duel](10-jeux/des-duel.md), [la-roue](10-jeux/la-roue.md), [chasse-au-tresor](10-jeux/chasse-au-tresor.md), compléments 04 § 2 septies, 05 § 3 septies, 07 (I6c), 11 § 2 septies, 13 § V4 sexies, 14. Décisions J-1 à J-12 (communes), P-1 à P-5, D-1 à D-6, R-1 à R-7, C-1 à C-10. Code livré en local + CI le 12/12/2026 ; les 4 jeux restent `coming_soon` (J-12).
 
 **Objectif :** Dés Duel, La Roue, Pile ou Face, Chasse au trésor jouables, chacun sur le socle L6.
 

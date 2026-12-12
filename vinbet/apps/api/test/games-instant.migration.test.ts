@@ -75,8 +75,8 @@ async function bet(
     VALUES (${betId}, ${userId}, ${await gameId(sql, slug)}, ${o.roundId ?? null}, ${uid()}, 1000, ${entry.entryId},
             ${'seedId' in o ? o.seedId! : seedId}, ${'nonce' in o ? o.nonce! : 1},
             ${'clientSeed' in o ? o.clientSeed! : 'client_1'},
-            ${sql.json('params' in o ? (o.params as never) : ({ side: 'pile' } as never))},
-            ${sql.json('config' in o ? (o.config as never) : ({ winM100: 194 } as never))})
+            ${sql.json('params' in o ? o.params : { side: 'pile' })},
+            ${sql.json('config' in o ? o.config : { winM100: 194 })})
     RETURNING id`;
   return rows[0]?.id ?? '';
 }

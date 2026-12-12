@@ -11,3 +11,7 @@ SASPAY_WEBHOOK_SECRET=whsec_fake_local_only
 PAYOUT_ORDER_HMAC_KEY=dev-payout-order-key-local-only-0123456789abcdef
 PAYOUT_RELAY_ACCESS_CLIENT_ID=local-access-client-id
 PAYOUT_RELAY_ACCESS_CLIENT_SECRET=local-access-client-secret
+# Jeux instantanés (L7) : clé maître FACTICE (≥ 32 caractères) dont dérivent les graines serveur des joueurs.
+# En production : `wrangler secret put GAME_SEED_KEY` (valeur et sauvegarde : <a-completer>, doc 14 § 4). La perdre rend les paris
+# non vérifiables ; la changer sans versionner (key_version) invalide les graines déjà dérivées.
+GAME_SEED_KEY=local-dev-game-seed-key-not-a-secret-0123456789abcdef

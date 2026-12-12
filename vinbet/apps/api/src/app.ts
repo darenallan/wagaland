@@ -13,6 +13,7 @@ import { catalogRoutes } from './modules/catalog/routes.ts';
 import { depositOptionsRoutes, depositRoutes } from './modules/deposits/routes.ts';
 import { webhookRoutes } from './modules/deposits/webhook.ts';
 import { withdrawalOptionsRoutes, withdrawalRoutes } from './modules/withdrawals/routes.ts';
+import { instantRoutes, seedRoutes } from './games/instant-routes.ts';
 import { gameRoutes } from './games/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
 import { meRoutes } from './modules/me/routes.ts';
@@ -63,6 +64,8 @@ export function createApp(): Hono<HonoEnv> {
   app.route('/api/auth', authRoutes);
   app.route('/api/me', meRoutes);
   app.route('/api/games', gameRoutes);
+  app.route('/api/games', instantRoutes);
+  app.route('/api/seeds', seedRoutes);
   app.route('/api/games', catalogRoutes);
   app.route('/api/wallet', walletRoutes);
   app.route('/api/deposit', depositOptionsRoutes);

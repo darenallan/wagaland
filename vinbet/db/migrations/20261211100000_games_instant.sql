@@ -25,6 +25,7 @@ CREATE TABLE game_seeds (
   revealed_seed  text,
   created_at     timestamptz NOT NULL DEFAULT now(),
   revealed_at    timestamptz,
+  rotation_key   uuid,
   CONSTRAINT game_seeds_index_key UNIQUE (user_id, seed_index),
   CONSTRAINT game_seeds_index_pos CHECK (seed_index >= 1),
   CONSTRAINT game_seeds_status_valid CHECK (status IN ('ACTIVE','REVEALED')),
@@ -37,6 +38,8 @@ CREATE TABLE game_seeds (
   )
 );
 CREATE UNIQUE INDEX game_seeds_one_active ON game_seeds (user_id) WHERE status = 'ACTIVE';
+-- `Idempotency-Key` de la rotation qui a révélé la paire : un rejeu renvoie la même réponse sans nouvelle rotation.
+CREATE UNIQUE INDEX game_seeds_rotation_key ON game_seeds (user_id, rotation_key) WHERE rotation_key IS NOT NULL;
 
 -- Paire de graines : identité et engagement immuables, nonce qui ne recule jamais, ACTIVE → REVEALED une seule fois,
 -- paire révélée figée, ni DELETE ni TRUNCATE.
@@ -49,6 +52,9 @@ BEGIN
   END IF;
   IF OLD.status = 'REVEALED' THEN
     RAISE EXCEPTION 'game_seeds : paire révélée figée';
+  END IF;
+  IF NEW.rotation_key IS NOT NULL AND NEW.status <> 'REVEALED' THEN
+    RAISE EXCEPTION 'game_seeds : rotation_key réservée à la révélation';
   END IF;
   IF NEW.next_nonce < OLD.next_nonce THEN
     RAISE EXCEPTION 'game_seeds : le nonce ne recule jamais';

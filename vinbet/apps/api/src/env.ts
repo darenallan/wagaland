@@ -46,6 +46,8 @@ export interface Env {
   readonly WITHDRAWAL_LIMITER?: RateLimiter;
   /** Ouvertures de WebSocket des jeux (L6) : 30 req / 60 s par IP. */
   readonly GAME_LIMITER?: RateLimiter;
+  /** L7 : paris des jeux instantanés et rotation de graine, par IP. */
+  readonly BET_LIMITER?: RateLimiter;
   /** Salles des jeux en temps réel (L6) : un Durable Object `CrashRoom` par jeu (`<slug>:main`). Absent : jeu indisponible. */
   readonly CRASH_ROOM?: DurableObjectNamespace;
   /** File des webhooks SasPay authentifiés (L4, doc 08 § 6). Absente = mise en file impossible (500). */
@@ -56,6 +58,8 @@ export interface Env {
   // Secrets (wrangler secret / .dev.vars) — doc 14 § 4
   /** ≥ 32 caractères aléatoires : HMAC des codes OTP et hachage des IP. */
   readonly OTP_PEPPER: string;
+  /** L7 : clé maître (≥ 32 caractères) dont dérivent les graines serveur des joueurs. Absente ou trop courte : jeux instantanés indisponibles. */
+  readonly GAME_SEED_KEY?: string;
   readonly TURNSTILE_SECRET_KEY?: string;
   readonly SMS_PROVIDER_API_KEY?: string;
   /** Clé SasPay de scope PAYIN uniquement (L4) ; la clé PAYOUT n'existe JAMAIS dans le Worker. */

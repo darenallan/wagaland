@@ -1,4 +1,4 @@
-import type { Sql } from '../lib/db.ts';
+import type { Sql, Tx } from '../lib/db.ts';
 import { getSystemAccounts, getUserAccounts } from '../modules/wallet/accounts.ts';
 import { betRefundEntry, betWinEntry } from '../modules/wallet/operations.ts';
 import { postEntry } from '../modules/wallet/post-entry.ts';
@@ -37,35 +37,45 @@ export async function settleBet(
   betId: string,
   decision: SettleDecision,
 ): Promise<SettleOutcome> {
-  return sql.begin(async (tx): Promise<SettleOutcome> => {
-    const locked = await tx<LockedBet[]>`
-      SELECT user_id, stake FROM bets WHERE id = ${betId} AND status = 'PLACED' FOR UPDATE`;
-    const bet = locked[0];
-    if (!bet) return { applied: false };
+  return sql.begin((tx) => settleBetIn(tx, betId, decision));
+}
 
-    if (decision.kind === 'LOST') {
-      await tx`UPDATE bets SET status = 'LOST', settled_at = now() WHERE id = ${betId}`;
-      return { applied: true, userId: bet.user_id, status: 'LOST' };
-    }
+/**
+ * Variante transactionnelle de `settleBet` : l'appelant ouvre la transaction (paris instantanés, L7 : mise,
+ * tirage et règlement valident ensemble). Même garde (`FOR UPDATE … WHERE status = 'PLACED'`).
+ */
+export async function settleBetIn(
+  tx: Tx,
+  betId: string,
+  decision: SettleDecision,
+): Promise<SettleOutcome> {
+  const locked = await tx<LockedBet[]>`
+    SELECT user_id, stake FROM bets WHERE id = ${betId} AND status = 'PLACED' FOR UPDATE`;
+  const bet = locked[0];
+  if (!bet) return { applied: false };
 
-    const ctx = {
-      user: await getUserAccounts(tx, bet.user_id),
-      system: await getSystemAccounts(tx),
-    };
-    if (decision.kind === 'WON') {
-      const payout = decision.payout;
-      const entry = await postEntry(tx, betWinEntry(ctx, betId, payout));
-      await tx`
-        UPDATE bets
-           SET status = 'WON', cashed_m100 = ${decision.m100}, payout = ${payout},
-               final_entry_id = ${entry.entryId}, settled_at = now()
-         WHERE id = ${betId}`;
-      return { applied: true, userId: bet.user_id, status: 'WON' };
-    }
-    const entry = await postEntry(tx, betRefundEntry(ctx, betId, bet.stake));
+  if (decision.kind === 'LOST') {
+    await tx`UPDATE bets SET status = 'LOST', settled_at = now() WHERE id = ${betId}`;
+    return { applied: true, userId: bet.user_id, status: 'LOST' };
+  }
+
+  const ctx = {
+    user: await getUserAccounts(tx, bet.user_id),
+    system: await getSystemAccounts(tx),
+  };
+  if (decision.kind === 'WON') {
+    const payout = decision.payout;
+    const entry = await postEntry(tx, betWinEntry(ctx, betId, payout));
     await tx`
-      UPDATE bets SET status = 'REFUNDED', final_entry_id = ${entry.entryId}, settled_at = now()
+      UPDATE bets
+         SET status = 'WON', cashed_m100 = ${decision.m100}, payout = ${payout},
+             final_entry_id = ${entry.entryId}, settled_at = now()
        WHERE id = ${betId}`;
-    return { applied: true, userId: bet.user_id, status: 'REFUNDED' };
-  });
+    return { applied: true, userId: bet.user_id, status: 'WON' };
+  }
+  const entry = await postEntry(tx, betRefundEntry(ctx, betId, bet.stake));
+  await tx`
+    UPDATE bets SET status = 'REFUNDED', final_entry_id = ${entry.entryId}, settled_at = now()
+     WHERE id = ${betId}`;
+  return { applied: true, userId: bet.user_id, status: 'REFUNDED' };
 }

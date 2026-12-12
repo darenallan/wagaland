@@ -111,6 +111,31 @@ export async function runInvariantChecks(sql: Queryable): Promise<InvariantResul
           OR count(*) FILTER (WHERE kind IN ('bet_win', 'bet_refund')) > 1
        LIMIT ${LIMIT}`,
   );
+  await check(
+    'I6c',
+    'paris instantanés : gain = ⌊mise × multiplicateur / 100⌋ et écriture correspondante ; LOST sans écriture de gain',
+    sql<Row[]>`
+      SELECT b.id::text AS v
+        FROM bets b
+       WHERE b.seed_id IS NOT NULL
+         AND (
+           (b.status = 'WON' AND (
+              b.payout IS DISTINCT FROM (b.stake * b.cashed_m100 / 100)
+              OR NOT EXISTS (
+                SELECT 1 FROM ledger_entries e
+                  JOIN ledger_postings p ON p.entry_id = e.id
+                  JOIN ledger_accounts a ON a.id = p.account_id
+                 WHERE e.ref_type = 'bet' AND e.ref_id = b.id AND e.kind = 'bet_win'
+                   AND a.kind = 'user_cash' AND p.amount = b.payout)))
+           OR (b.status = 'LOST' AND EXISTS (
+                SELECT 1 FROM ledger_entries e
+                 WHERE e.ref_type = 'bet' AND e.ref_id = b.id AND e.kind IN ('bet_win', 'bet_refund')))
+           OR (b.status = 'REFUNDED' AND NOT EXISTS (
+                SELECT 1 FROM ledger_entries e
+                 WHERE e.ref_type = 'bet' AND e.ref_id = b.id AND e.kind = 'bet_refund'))
+         )
+       LIMIT ${LIMIT}`,
+  );
   return results;
 }
 

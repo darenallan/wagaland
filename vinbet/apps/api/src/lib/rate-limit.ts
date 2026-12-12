@@ -23,3 +23,4 @@ export const readLimit = rateLimit((env) => env.READ_LIMITER);
 export const depositLimit = rateLimit((env) => env.DEPOSIT_LIMITER);
 export const withdrawalLimit = rateLimit((env) => env.WITHDRAWAL_LIMITER);
 export const gameLimit = rateLimit((env) => env.GAME_LIMITER);
+export const betLimit = rateLimit((env) => env.BET_LIMITER);

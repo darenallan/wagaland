@@ -283,6 +283,7 @@ describe('check:invariants — détection des écarts (critère 12 du doc 07)', 
         'I4',
         'I6a',
         'I6b',
+        'I6c',
       ]);
       for (const r of results) expect(r.violations, `${r.id} ${r.label}`).toEqual([]);
     });

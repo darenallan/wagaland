@@ -54,6 +54,8 @@
     },
     // L6 : ouvertures de WebSocket des jeux, par IP.
     { "name": "GAME_LIMITER", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
+    // L7 : paris des jeux instantanés (placement, révélation, encaissement) et rotation de graine, par IP.
+    { "name": "BET_LIMITER", "namespace_id": "1008", "simple": { "limit": 120, "period": 60 } },
   ],
 
   // L6 : salle d'Envol (une instance par jeu, nommée `<slug>:main`). Durable Object à stockage SQLite (API Hibernation).

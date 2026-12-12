@@ -1,5 +1,6 @@
 import { decideBet, parseCrashConfig } from '@vinbet/shared/games/crash';
 import type { Env } from '../env.ts';
+import { settleStaleOpenBets } from '../games/instant.ts';
 import { refundCancelledBets } from '../games/crash-room-core.ts';
 import { cancelRound } from '../games/rounds.ts';
 import { settleBet } from '../games/settle.ts';
@@ -17,6 +18,8 @@ export interface GameJobReport {
   readonly cancelled: number;
   readonly settled: number;
   readonly refunded: number;
+  /** Parties « Chasse au trésor » abandonnées, encaissées ou remboursées (L7). */
+  readonly expired: number;
 }
 
 /**
@@ -25,13 +28,14 @@ export interface GameJobReport {
  *  (b) paris des manches annulées → remboursés, une fois chacun ;
  *  (c) paris `PLACED` d'une manche `ENDED` (terminée depuis plus de 60 s) → réglés de façon DÉTERMINISTE :
  *      encaissement automatique atteint (`auto ≤ résultat`) → `WON` à ce multiplicateur, sinon `LOST`.
+ *  (d) parties `mines` sans action depuis `openTtlMs` → encaissées au palier atteint, ou remboursées (L7).
  * Même `settleBet` et même garde que la salle : aucun double règlement possible.
  */
 export async function runGameJobs(env: Env): Promise<GameJobReport | null> {
   const log = createLogger(env.LOG_LEVEL, { job: 'game-cron' });
   const sql = createSql(env);
   try {
-    return await runGameJobsWith(sql, log);
+    return await runGameJobsWith(sql, log, env);
   } catch (err) {
     log.error('game.job_failed', { err });
     return null;
@@ -40,7 +44,8 @@ export async function runGameJobs(env: Env): Promise<GameJobReport | null> {
   }
 }
 
-export async function runGameJobsWith(sql: Sql, log: Logger): Promise<GameJobReport> {
+/** `env` absent : la reprise des parties de Chasse au trésor (qui dérive les graines) est ignorée. */
+export async function runGameJobsWith(sql: Sql, log: Logger, env?: Env): Promise<GameJobReport> {
   let cancelled = 0;
   const stalled = await sql<{ id: string }[]>`
     SELECT id FROM game_rounds
@@ -102,5 +107,6 @@ export async function runGameJobsWith(sql: Sql, log: Logger): Promise<GameJobRep
       log.error('bet.settle_failed', { betId: row.id, err });
     }
   }
-  return { cancelled, settled, refunded };
+  const expired = env ? (await settleStaleOpenBets(sql, env, log)).expired : 0;
+  return { cancelled, settled, refunded, expired };
 }

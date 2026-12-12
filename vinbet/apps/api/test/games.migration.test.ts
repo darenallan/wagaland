@@ -61,9 +61,9 @@ describe('migration des jeux (doc 04 § 2 sexies)', () => {
         rtpBp: 9700,
       });
       // Depuis L7, les 4 autres jeux ont leur propre configuration (test de migration instantanée).
-      expect(
-        rows.filter((r) => r.slug !== 'envol').every((r) => r.config.rtpBp === 9700),
-      ).toBe(true);
+      expect(rows.filter((r) => r.slug !== 'envol').every((r) => r.config.rtpBp === 9700)).toBe(
+        true,
+      );
     });
   });
 

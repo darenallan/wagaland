@@ -16,6 +16,8 @@ export default defineConfig({
           HEALTH_CACHE_TTL_MS: '0',
           LOG_LEVEL: 'error',
           OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789abcdef',
+          // Jeux instantanés (L7) : clé maître factice (celle des vecteurs de référence partagés).
+          GAME_SEED_KEY: 'test-game-seed-key-0123456789abcdef-NOT-A-SECRET',
           SMS_PROVIDER: 'fake',
           TURNSTILE_PROVIDER: 'fake',
           // SasPay : le faux tourne en processus (tools/fake-saspay/src/core.ts), jamais le vrai.
